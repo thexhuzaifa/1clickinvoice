@@ -1,0 +1,65 @@
+<resources>
+    <string name="app_name">1Click Invoice Maker</string>
+
+    <!-- Navigation Tabs -->
+    <string name="nav_invoices">Invoices</string>
+    <string name="nav_clients">Clients</string>
+    <string name="nav_items">Items</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Screen Titles -->
+    <string name="title_onboarding">Set up your business</string>
+    <string name="title_invoices">Invoices</string>
+    <string name="title_clients">Clients</string>
+    <string name="title_items">Items</string>
+    <string name="title_settings">Settings</string>
+    <string name="title_add_client">Add client</string>
+    <string name="title_new_invoice">New Invoice</string>
+    <string name="title_template_picker">Choose template</string>
+    <string name="title_pdf_preview">PDF Preview</string>
+    <string name="title_invoice_details">Invoice Details</string>
+
+    <!-- Onboarding / Business Settings -->
+    <string name="skip">Skip</string>
+    <string name="add_your_logo">Add your logo</string>
+    <string name="logo_optional_hint">Optional - picked with the photo picker</string>
+    <string name="business_name">Business name *</string>
+    <string name="business_name_hint">Your Business name</string>
+    <string name="phone">Phone</string>
+    <string name="phone_hint">+12347656745</string>
+    <string name="currency">Currency</string>
+    <string name="default_tax_rate">Default tax %</string>
+    <string name="get_started">Get started</string>
+    <string name="can_change_later">You can change all of this later in Settings</string>
+
+    <!-- Status Badges -->
+    <string name="status_overdue">OVERDUE</string>
+    <string name="status_unpaid">UNPAID</string>
+    <string name="status_paid">PAID</string>
+    <string name="status_draft">DRAFT</string>
+
+    <!-- Common Actions -->
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="edit">Edit</string>
+    <string name="delete">Delete</string>
+    <string name="share">Share</string>
+    <string name="print">Print</string>
+    <string name="new_invoice">+ New Invoice</string>
+    <string name="add_client">+ Add client</string>
+    <string name="add_item">+ Add item</string>
+    <string name="save_as_draft">Save as Draft</string>
+    <string name="create_pdf">Create PDF</string>
+    <string name="mark_as_paid">Mark as Paid</string>
+    <string name="duplicate">Duplicate</string>
+    <string name="share_pdf">Share PDF</string>
+
+    <!-- Placeholders -->
+    <string name="search_invoices_or_clients">Search invoices or clients</string>
+    <string name="search_clients">Search clients</string>
+    <string name="search_items">Search items</string>
+
+    <!-- Summary -->
+    <string name="total_unpaid">Total unpaid</string>
+    <string name="paid_this_month">Paid this month</string>
+</resources>

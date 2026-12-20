@@ -1,0 +1,835 @@
+package com.invoice.oneclick.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.invoice.oneclick.domain.model.Client
+import com.invoice.oneclick.domain.model.Invoice
+import com.invoice.oneclick.domain.model.InvoiceLineItem
+import com.invoice.oneclick.domain.model.Item
+import com.invoice.oneclick.domain.usecase.CalculateInvoiceTotalsUseCase
+import com.invoice.oneclick.ui.theme.PillShape
+import com.invoice.oneclick.ui.theme.PrimaryRed
+import com.invoice.oneclick.ui.theme.ScreenBackgroundLight
+
+/**
+ * Screen 7 & 8 - New Invoice (Details & Summary flow)
+ * Supports saving draft and proceeding to template picker with generated invoice data.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NewInvoiceScreen(
+    modifier: Modifier = Modifier,
+    clientsList: List<Client> = emptyList(),
+    itemsList: List<Item> = emptyList(),
+    onSaveClient: (Client) -> Unit = {},
+    onSaveItem: (Item) -> Unit = {},
+    onSaveDraft: (Invoice, List<InvoiceLineItem>) -> Unit = { _, _ -> },
+    onSaveAndProceed: (Invoice, List<InvoiceLineItem>) -> Unit = { _, _ -> },
+    onBack: () -> Unit = {}
+) {
+    var invoiceNo by remember { mutableStateOf("INV-0001") }
+    var issueDate by remember { mutableStateOf("") }
+    var selectedDueOption by remember { mutableStateOf("15 days") } // "Today", "7 days", "15 days", "Custom"
+    var customDueDate by remember { mutableStateOf("") }
+
+    var selectedClients by remember { mutableStateOf(emptyList<Client>()) }
+    var showClientPicker by remember { mutableStateOf(false) }
+    var showAddClientSheet by remember { mutableStateOf(false) }
+
+    var lineItems by remember { mutableStateOf(emptyList<InvoiceLineItem>()) }
+    var showItemPicker by remember { mutableStateOf(false) }
+    var showAddItemSheet by remember { mutableStateOf(false) }
+
+    var discountPercent by remember { mutableDoubleStateOf(0.0) }
+    var taxPercent by remember { mutableDoubleStateOf(0.0) }
+    var notes by remember { mutableStateOf("Payment due within 15 days.") }
+
+    val calculateTotals = remember { CalculateInvoiceTotalsUseCase() }
+    val calculation = calculateTotals(lineItems, discountPercent, taxPercent)
+
+    fun buildInvoice(status: String): Invoice {
+        val clientId = selectedClients.firstOrNull()?.id ?: 0L
+        return Invoice(
+            number = invoiceNo.ifEmpty { "INV-0001" },
+            clientId = clientId,
+            status = status,
+            discountPercent = discountPercent,
+            taxPercent = taxPercent,
+            notes = notes
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(ScreenBackgroundLight)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp)
+                .padding(bottom = 140.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Invoice No & Issue Date
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedTextField(
+                    value = invoiceNo,
+                    onValueChange = { invoiceNo = it },
+                    label = { Text("Invoice no.") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryRed, focusedLabelColor = PrimaryRed),
+                    shape = RoundedCornerShape(12.dp)
+                )
+
+                OutlinedTextField(
+                    value = issueDate,
+                    onValueChange = { issueDate = it },
+                    label = { Text("Issue date") },
+                    placeholder = { Text("DD/MM/YYYY") },
+                    trailingIcon = { Icon(imageVector = Icons.Default.CalendarToday, contentDescription = null, tint = PrimaryRed) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryRed, focusedLabelColor = PrimaryRed),
+                    shape = RoundedCornerShape(12.dp)
+                )
+            }
+
+            // Due Date Option Chips (Today, 7 days, 15 days, Custom)
+            Column {
+                Text(text = "Due date", fontSize = 13.sp, color = Color.Gray, modifier = Modifier.padding(bottom = 6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val dueOptions = listOf("Today", "7 days", "15 days", "Custom")
+                    dueOptions.forEach { option ->
+                        val selected = selectedDueOption == option
+                        FilterChip(
+                            selected = selected,
+                            onClick = { selectedDueOption = option },
+                            label = { Text(option) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color(0xFFFFEBEE),
+                                selectedLabelColor = PrimaryRed,
+                                containerColor = Color.White,
+                                labelColor = Color.DarkGray
+                            ),
+                            border = null,
+                            shape = RoundedCornerShape(20.dp)
+                        )
+                    }
+                }
+
+                if (selectedDueOption == "Custom") {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = customDueDate,
+                        onValueChange = { customDueDate = it },
+                        label = { Text("Custom due date") },
+                        placeholder = { Text("DD/MM/YYYY") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryRed, focusedLabelColor = PrimaryRed),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+            }
+
+            // BILL TO Section (Multiple Clients)
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = "BILL TO", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                    TextButton(onClick = { showClientPicker = true }) {
+                        Icon(imageVector = Icons.Default.PersonAdd, contentDescription = null, tint = PrimaryRed, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(text = if (selectedClients.isEmpty()) "Select clients" else "Manage clients", color = PrimaryRed, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                if (selectedClients.isEmpty()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(text = "No clients selected. Tap 'Select clients' above.", color = Color.Gray, fontSize = 13.sp)
+                        }
+                    }
+                } else {
+                    selectedClients.forEachIndexed { index, client ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFFFEBEE)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = client.name.take(2).uppercase(),
+                                        color = PrimaryRed,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.width(12.dp))
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(text = client.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
+                                    if (client.phone.isNotEmpty()) {
+                                        Text(text = client.phone, fontSize = 12.sp, color = Color.Gray)
+                                    }
+                                }
+
+                                IconButton(
+                                    onClick = {
+                                        selectedClients = selectedClients.toMutableList().also { it.removeAt(index) }
+                                    },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(imageVector = Icons.Default.Delete, contentDescription = "Remove client", tint = Color.Gray)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ITEMS Section
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = "ITEMS", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                    TextButton(onClick = { showItemPicker = true }) {
+                        Text(text = "+ Select item", color = PrimaryRed, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                if (lineItems.isEmpty()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(text = "No items added yet. Tap + Select item above.", color = Color.Gray, fontSize = 13.sp)
+                        }
+                    }
+                } else {
+                    lineItems.forEachIndexed { index, item ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(text = item.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.Black)
+                                    IconButton(
+                                        onClick = {
+                                            lineItems = lineItems.toMutableList().also { it.removeAt(index) }
+                                        },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(imageVector = Icons.Default.Delete, contentDescription = "Delete", tint = Color.Gray)
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedTextField(
+                                        value = if (item.unitPrice > 0) item.unitPrice.toInt().toString() else "",
+                                        onValueChange = { newPrice ->
+                                            val p = newPrice.toDoubleOrNull() ?: 0.0
+                                            lineItems = lineItems.toMutableList().also {
+                                                it[index] = item.copy(unitPrice = p)
+                                            }
+                                        },
+                                        label = { Text("Unit price") },
+                                        prefix = { Text("$ ") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        IconButton(
+                                            onClick = {
+                                                if (item.qty > 1) {
+                                                    lineItems = lineItems.toMutableList().also {
+                                                        it[index] = item.copy(qty = item.qty - 1)
+                                                    }
+                                                }
+                                            },
+                                            modifier = Modifier.size(32.dp)
+                                        ) {
+                                            Icon(imageVector = Icons.Default.Remove, contentDescription = "Decrease")
+                                        }
+                                        Text(text = "${item.qty}", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                        IconButton(
+                                            onClick = {
+                                                lineItems = lineItems.toMutableList().also {
+                                                    it[index] = item.copy(qty = item.qty + 1)
+                                                }
+                                            },
+                                            modifier = Modifier.size(32.dp)
+                                        ) {
+                                            Icon(imageVector = Icons.Default.Add, contentDescription = "Increase")
+                                        }
+                                    }
+
+                                    Text(
+                                        text = "$ ${item.total.toLong()}",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp,
+                                        color = Color.Black
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Summary Section Controls
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedTextField(
+                    value = if (discountPercent > 0) discountPercent.toString() else "",
+                    onValueChange = { discountPercent = it.toDoubleOrNull() ?: 0.0 },
+                    label = { Text("Discount (%)") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp)
+                )
+
+                OutlinedTextField(
+                    value = if (taxPercent > 0) taxPercent.toString() else "",
+                    onValueChange = { taxPercent = it.toDoubleOrNull() ?: 0.0 },
+                    label = { Text("Tax (%)") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp)
+                )
+            }
+
+            OutlinedTextField(
+                value = notes,
+                onValueChange = { notes = it },
+                label = { Text("Notes") },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                minLines = 2
+            )
+
+            // Red-outlined Summary Card
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = androidx.compose.foundation.BorderStroke(1.5.dp, PrimaryRed)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    NewInvoiceSummaryRow("Subtotal", "$ ${calculation.subtotal.toLong()}", Color.Black)
+                    if (calculation.discountAmount > 0) {
+                        NewInvoiceSummaryRow("Discount (${calculation.discountPercent.toInt()}%)", "- $ ${calculation.discountAmount.toLong()}", PrimaryRed)
+                    }
+                    if (calculation.taxAmount > 0) {
+                        NewInvoiceSummaryRow("Tax (${calculation.taxPercent.toInt()}%)", "+ $ ${calculation.taxAmount.toLong()}", Color(0xFF2E7D32))
+                    }
+
+                    Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(Color(0xFFDDDDDD)))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(text = "Grand total", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.Black, maxLines = 1)
+                        Text(text = "$ ${calculation.grandTotal.toLong()}", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = PrimaryRed, maxLines = 1)
+                    }
+                }
+            }
+        }
+
+        // Sticky bottom bar
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color.White,
+                shadowElevation = 8.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = "Grand total", fontSize = 11.sp, color = Color.Gray, maxLines = 1)
+                        Text(
+                            text = "$ ${calculation.grandTotal.toLong()}",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryRed,
+                            maxLines = 1
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            onSaveDraft(buildInvoice("DRAFT"), lineItems)
+                        },
+                        modifier = Modifier.height(44.dp),
+                        shape = PillShape
+                    ) {
+                        Text("Draft", color = PrimaryRed, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+
+                    Button(
+                        onClick = {
+                            onSaveAndProceed(buildInvoice("UNPAID"), lineItems)
+                        },
+                        modifier = Modifier.height(44.dp),
+                        shape = PillShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryRed)
+                    ) {
+                        Text("Choose template", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
+
+    // Client Picker Sheet (Multiple Selection)
+    if (showClientPicker) {
+        ClientPickerSheet(
+            clients = clientsList,
+            initiallySelected = selectedClients,
+            onSaveSelection = { clients -> selectedClients = clients },
+            onAddNewClient = { showAddClientSheet = true },
+            onDismiss = { showClientPicker = false }
+        )
+    }
+
+    // Add Client Dialog
+    if (showAddClientSheet) {
+        AddClientSheet(
+            onDismiss = { showAddClientSheet = false },
+            onSaveClient = { name, phone, email, address ->
+                showAddClientSheet = false
+                val newClient = Client(name = name, phone = phone, email = email, address = address)
+                onSaveClient(newClient)
+                selectedClients = selectedClients + newClient
+            }
+        )
+    }
+
+    // Item Picker Sheet
+    if (showItemPicker) {
+        ItemPickerSheet(
+            items = itemsList,
+            onSelectItem = { item ->
+                val lineItem = InvoiceLineItem(
+                    id = System.currentTimeMillis(),
+                    name = item.name,
+                    unitPrice = item.defaultPrice,
+                    qty = 1
+                )
+                lineItems = lineItems + lineItem
+            },
+            onAddNewItem = { showAddItemSheet = true },
+            onDismiss = { showItemPicker = false }
+        )
+    }
+
+    // Add Item Dialog
+    if (showAddItemSheet) {
+        AddItemSheet(
+            onDismiss = { showAddItemSheet = false },
+            onSaveItem = { name, price, unit ->
+                showAddItemSheet = false
+                val newItem = Item(name = name, defaultPrice = price, unit = unit)
+                onSaveItem(newItem)
+                val lineItem = InvoiceLineItem(
+                    id = System.currentTimeMillis(),
+                    name = newItem.name,
+                    unitPrice = newItem.defaultPrice,
+                    qty = 1
+                )
+                lineItems = lineItems + lineItem
+            }
+        )
+    }
+}
+
+@Composable
+fun NewInvoiceSummaryRow(label: String, value: String, valueColor: Color) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = label, fontSize = 14.sp, color = Color.DarkGray, maxLines = 1, modifier = Modifier.weight(1f))
+        Text(text = value, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = valueColor, maxLines = 1)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ClientPickerSheet(
+    clients: List<Client>,
+    initiallySelected: List<Client>,
+    onSaveSelection: (List<Client>) -> Unit,
+    onAddNewClient: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var searchQuery by remember { mutableStateOf("") }
+    var tempSelected by remember { mutableStateOf(initiallySelected.toSet()) }
+    val filtered = clients.filter { it.name.contains(searchQuery, ignoreCase = true) || it.phone.contains(searchQuery) }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color.White) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = "Select Clients", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                TextButton(onClick = {
+                    onDismiss()
+                    onAddNewClient()
+                }) {
+                    Icon(imageVector = Icons.Default.Add, contentDescription = null, tint = PrimaryRed)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(text = "+ New Client", color = PrimaryRed, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Search clients") },
+                leadingIcon = { Icon(imageVector = Icons.Default.Search, contentDescription = null) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp)
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (filtered.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("No clients found. Tap + New Client above to add one.", color = Color.Gray, fontSize = 13.sp)
+                }
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f, fill = false)
+                ) {
+                    items(filtered) { client ->
+                        val isSelected = tempSelected.any { it.id == client.id }
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    tempSelected = if (isSelected) {
+                                        tempSelected.filter { it.id != client.id }.toSet()
+                                    } else {
+                                        tempSelected + client
+                                    }
+                                },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isSelected) Color(0xFFFFEBEE) else Color(0xFFF8F9FA)
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = isSelected,
+                                    onCheckedChange = { checked ->
+                                        tempSelected = if (checked) {
+                                            tempSelected + client
+                                        } else {
+                                            tempSelected.filter { it.id != client.id }.toSet()
+                                        }
+                                    },
+                                    colors = CheckboxDefaults.colors(checkedColor = PrimaryRed)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(text = client.name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    if (client.phone.isNotEmpty()) {
+                                        Text(text = client.phone, fontSize = 12.sp, color = Color.Gray)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Button(
+                onClick = {
+                    onSaveSelection(tempSelected.toList())
+                    onDismiss()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = PillShape,
+                colors = ButtonDefaults.buttonColors(containerColor = PrimaryRed)
+            ) {
+                Text("Done (${tempSelected.size} selected)", color = Color.White, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ItemPickerSheet(
+    items: List<Item>,
+    onSelectItem: (Item) -> Unit,
+    onAddNewItem: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var searchQuery by remember { mutableStateOf("") }
+    val filtered = items.filter { it.name.contains(searchQuery, ignoreCase = true) }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color.White) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = "Select Item", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                TextButton(onClick = {
+                    onDismiss()
+                    onAddNewItem()
+                }) {
+                    Icon(imageVector = Icons.Default.Add, contentDescription = null, tint = PrimaryRed)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(text = "+ New Item", color = PrimaryRed, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Search items") },
+                leadingIcon = { Icon(imageVector = Icons.Default.Search, contentDescription = null) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp)
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Button(
+                onClick = {
+                    onDismiss()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = PillShape,
+                colors = ButtonDefaults.buttonColors(containerColor = PrimaryRed)
+            ) {
+                Text("Done", color = Color.White, fontWeight = FontWeight.Bold)
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (filtered.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("No saved items found. Tap + New Item above to add one.", color = Color.Gray, fontSize = 13.sp)
+                }
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(filtered) { item ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onSelectItem(item)
+                                    onDismiss()
+                                },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF8F9FA))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(text = item.name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text(text = item.unit, fontSize = 12.sp, color = Color.Gray)
+                                }
+                                Text(
+                                    text = "$ ${item.defaultPrice.toInt()}",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                    color = PrimaryRed
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

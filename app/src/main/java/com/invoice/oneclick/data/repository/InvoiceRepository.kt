@@ -1,0 +1,43 @@
+package com.invoice.oneclick.data.repository
+
+import com.invoice.oneclick.data.local.dao.InvoiceDao
+import com.invoice.oneclick.data.local.entity.InvoiceEntity
+import com.invoice.oneclick.data.local.entity.InvoiceLineItemEntity
+import com.invoice.oneclick.domain.model.Invoice
+import com.invoice.oneclick.domain.model.InvoiceLineItem
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+class InvoiceRepository(private val dao: InvoiceDao) {
+    val allInvoices: Flow<List<Invoice>> = dao.getAllInvoices().map { list ->
+        list.map { it.toDomain() }
+    }
+
+    suspend fun getInvoiceById(id: Long): Invoice? {
+        return dao.getInvoiceById(id)?.toDomain()
+    }
+
+    fun getLineItemsForInvoice(invoiceId: Long): Flow<List<InvoiceLineItem>> {
+        return dao.getLineItemsForInvoice(invoiceId).map { list ->
+            list.map { it.toDomain() }
+        }
+    }
+
+    suspend fun insertInvoiceWithItems(invoice: Invoice, items: List<InvoiceLineItem>): Long {
+        return dao.insertInvoiceWithItems(
+            InvoiceEntity.fromDomain(invoice),
+            items.map { InvoiceLineItemEntity.fromDomain(it) }
+        )
+    }
+
+    suspend fun updateInvoiceWithItems(invoice: Invoice, items: List<InvoiceLineItem>) {
+        dao.updateInvoiceWithItems(
+            InvoiceEntity.fromDomain(invoice),
+            items.map { InvoiceLineItemEntity.fromDomain(it) }
+        )
+    }
+
+    suspend fun deleteInvoice(invoice: Invoice) {
+        dao.deleteInvoice(InvoiceEntity.fromDomain(invoice))
+    }
+}

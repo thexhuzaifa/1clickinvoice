@@ -1,0 +1,7 @@
+# Add project specific R8 rules here.
+# AGP will combine all keep rule files in src/main/keepRules to pass to R8
+
+# AdMob / Play Services Ads R8 Rules
+-keepattributes *Annotation*,Signature
+-keep class com.google.android.gms.ads.** { *; }
+-keep class com.google.android.ump.** { *; }
