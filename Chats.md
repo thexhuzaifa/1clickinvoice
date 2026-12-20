@@ -18,3 +18,10 @@
 
 ### 3. Version Control & Repository Push
 - Initialized Git repository, configured user identity, committed all source files, and successfully pushed the complete project to GitHub at `https://github.com/thexhuzaifa/1clickinvoice` (`main` branch).
+
+---
+
+## Need Attention
+- I have started working on the app. I read Requirements.md and Chats.md, and every item there is marked as completed. Please write the new work you want done under this heading, one feature at a time.
+
+## Already Read
