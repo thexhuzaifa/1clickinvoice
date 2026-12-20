@@ -72,9 +72,9 @@ object PdfGenerator {
         val leftMargin = 40f
         val rightMargin = A4_WIDTH - 40f
 
-        // Unique Header styles for 10 templates
+        // Header Accent Block for templates
         if (!templateId.equals("classic", true) && !templateId.equals("minimal", true)) {
-            canvas.drawRect(0f, 0f, A4_WIDTH.toFloat(), 110f, accentPaint)
+            canvas.drawRect(0f, 0f, A4_WIDTH.toFloat(), 125f, accentPaint)
             paint.color = Color.WHITE
             titlePaint.color = Color.WHITE
         } else if (templateId.equals("classic", true)) {
@@ -87,18 +87,36 @@ object PdfGenerator {
             titlePaint.color = Color.BLACK
         }
 
+        val bizName = business.name.ifBlank { "My Business" }
+        val bizPhone = business.phone.ifBlank { "" }
+        val bizEmail = business.email.ifBlank { "" }
+        val bizAddress = business.address.ifBlank { "" }
+
         // Business & Invoice Header
-        canvas.drawText(business.name.ifEmpty { "My Business" }, leftMargin, startY + 15f, titlePaint)
-        canvas.drawText("INVOICE", rightMargin - 90f, startY + 15f, titlePaint)
+        canvas.drawText(bizName, leftMargin, startY + 15f, titlePaint)
+        canvas.drawText("INVOICE", rightMargin - 100f, startY + 15f, titlePaint)
 
         startY += 35f
         paint.textSize = 11f
-        canvas.drawText(business.phone, leftMargin, startY, paint)
-        canvas.drawText("No: ${invoice.number}", rightMargin - 90f, startY, paint)
+        if (bizPhone.isNotEmpty()) {
+            canvas.drawText("Phone: $bizPhone", leftMargin, startY, paint)
+        } else if (bizEmail.isNotEmpty()) {
+            canvas.drawText("Email: $bizEmail", leftMargin, startY, paint)
+        }
+        canvas.drawText("No: ${invoice.number}", rightMargin - 100f, startY, paint)
 
         startY += 18f
-        canvas.drawText(business.email, leftMargin, startY, paint)
-        canvas.drawText("Date: ${android.text.format.DateFormat.format("dd MMM yyyy", invoice.issueDate)}", rightMargin - 90f, startY, paint)
+        if (bizPhone.isNotEmpty() && bizEmail.isNotEmpty()) {
+            canvas.drawText("Email: $bizEmail", leftMargin, startY, paint)
+        } else if (bizAddress.isNotEmpty()) {
+            canvas.drawText("Address: $bizAddress", leftMargin, startY, paint)
+        }
+        canvas.drawText("Date: ${android.text.format.DateFormat.format("dd MMM yyyy", invoice.issueDate)}", rightMargin - 100f, startY, paint)
+
+        if (bizAddress.isNotEmpty() && bizPhone.isNotEmpty() && bizEmail.isNotEmpty()) {
+            startY += 18f
+            canvas.drawText("Address: $bizAddress", leftMargin, startY, paint)
+        }
 
         // Reset text paint color for body
         paint.color = Color.BLACK
@@ -110,10 +128,14 @@ object PdfGenerator {
 
         startY += 18f
         canvas.drawText(client?.name ?: "Walk-in Client", leftMargin, startY, paint)
-        startY += 16f
-        canvas.drawText(client?.phone ?: "", leftMargin, startY, paint)
-        startY += 16f
-        canvas.drawText(client?.address ?: "", leftMargin, startY, paint)
+        if (client != null && client.phone.isNotEmpty()) {
+            startY += 16f
+            canvas.drawText(client.phone, leftMargin, startY, paint)
+        }
+        if (client != null && client.address.isNotEmpty()) {
+            startY += 16f
+            canvas.drawText(client.address, leftMargin, startY, paint)
+        }
 
         // Table Header
         startY += 40f

@@ -37,6 +37,20 @@ class InvoiceRepository(private val dao: InvoiceDao) {
         )
     }
 
+    suspend fun updateInvoiceStatus(id: Long, status: String) {
+        val entity = dao.getInvoiceById(id)
+        if (entity != null) {
+            dao.updateInvoice(entity.copy(status = status, paidAt = if (status == "PAID") System.currentTimeMillis() else null))
+        }
+    }
+
+    suspend fun deleteInvoiceById(id: Long) {
+        val entity = dao.getInvoiceById(id)
+        if (entity != null) {
+            dao.deleteInvoice(entity)
+        }
+    }
+
     suspend fun deleteInvoice(invoice: Invoice) {
         dao.deleteInvoice(InvoiceEntity.fromDomain(invoice))
     }

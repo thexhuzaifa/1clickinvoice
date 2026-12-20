@@ -12,20 +12,27 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,15 +62,17 @@ data class InvoiceCardUiModel(
 
 /**
  * Screen 2 - Invoices (tab)
- * Summary cards, search bar, filter chips, and live invoice list from database.
+ * Summary cards, search bar, filter chips, and swipeable invoice cards (Swipe Right: Mark Paid, Swipe Left: Delete).
  */
 @Composable
 fun InvoicesScreen(
     currencySymbol: String = "$",
     invoices: List<Invoice> = emptyList(),
     clientsList: List<Client> = emptyList(),
-    onInvoiceClick: (String) -> Unit,
-    onNewInvoiceClick: () -> Unit,
+    onInvoiceClick: (String) -> Unit = {},
+    onNewInvoiceClick: () -> Unit = {},
+    onMarkAsPaid: (String) -> Unit = {},
+    onDeleteInvoice: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var selectedFilter by remember { mutableStateOf("All") }
@@ -78,7 +87,7 @@ fun InvoicesScreen(
             id = inv.id.toString(),
             number = inv.number.ifEmpty { "INV-0001" },
             clientName = client?.name ?: "Client #${inv.clientId}",
-            formattedAmount = "$ 0",
+            formattedAmount = "$currencySymbol ${inv.grandTotal.toLong()}",
             dateText = "Created",
             status = status
         )
@@ -119,7 +128,7 @@ fun InvoicesScreen(
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(text = "Total unpaid", fontSize = 12.sp, color = Color.Gray)
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(text = "$currencySymbol ${invoices.count { it.status == "UNPAID" }}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = PrimaryRed)
+                        Text(text = "$currencySymbol ${invoices.filter { it.status == "UNPAID" }.sumOf { it.grandTotal }.toLong()}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = PrimaryRed)
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(text = "${invoices.count { it.status == "UNPAID" }} invoices", fontSize = 11.sp, color = Color.Gray)
                     }
@@ -131,11 +140,11 @@ fun InvoicesScreen(
                     colors = CardDefaults.cardColors(containerColor = Color.White)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
-                        Text(text = "Drafts", fontSize = 12.sp, color = Color.Gray)
+                        Text(text = "Paid this month", fontSize = 12.sp, color = Color.Gray)
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(text = "${invoices.count { it.status == "DRAFT" }}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                        Text(text = "$currencySymbol ${invoices.filter { it.status == "PAID" }.sumOf { it.grandTotal }.toLong()}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
                         Spacer(modifier = Modifier.height(2.dp))
-                        Text(text = "Saved drafts", fontSize = 11.sp, color = Color.Gray)
+                        Text(text = "${invoices.count { it.status == "PAID" }} invoices", fontSize = 11.sp, color = Color.Gray)
                     }
                 }
             }
@@ -202,8 +211,13 @@ fun InvoicesScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    items(filteredInvoices) { invoice ->
-                        InvoiceCard(invoice = invoice, onClick = { onInvoiceClick(invoice.id) })
+                    items(filteredInvoices, key = { it.id }) { invoice ->
+                        SwipeableInvoiceCard(
+                            invoice = invoice,
+                            onClick = { onInvoiceClick(invoice.id) },
+                            onMarkAsPaid = { onMarkAsPaid(invoice.id) },
+                            onDelete = { onDeleteInvoice(invoice.id) }
+                        )
                     }
                 }
             }
@@ -211,6 +225,66 @@ fun InvoicesScreen(
             Spacer(modifier = Modifier.height(8.dp))
             com.invoice.oneclick.ads.AdaptiveBanner()
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SwipeableInvoiceCard(
+    invoice: InvoiceCardUiModel,
+    onClick: () -> Unit,
+    onMarkAsPaid: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { dismissValue ->
+            when (dismissValue) {
+                SwipeToDismissBoxValue.StartToEnd -> {
+                    onMarkAsPaid()
+                    false
+                }
+                SwipeToDismissBoxValue.EndToStart -> {
+                    onDelete()
+                    true
+                }
+                else -> false
+            }
+        }
+    )
+
+    SwipeToDismissBox(
+        state = dismissState,
+        backgroundContent = {
+            val direction = dismissState.dismissDirection
+            val color = when (direction) {
+                SwipeToDismissBoxValue.StartToEnd -> Color(0xFF2E7D32) // Green for Paid
+                SwipeToDismissBoxValue.EndToStart -> PrimaryRed // Red for Delete
+                else -> Color.Transparent
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(color, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 20.dp),
+                contentAlignment = if (direction == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd
+            ) {
+                if (direction == SwipeToDismissBoxValue.StartToEnd) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(imageVector = Icons.Default.Check, contentDescription = "Paid", tint = Color.White)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Paid", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                } else if (direction == SwipeToDismissBoxValue.EndToStart) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Delete", color = Color.White, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(imageVector = Icons.Default.Delete, contentDescription = "Delete", tint = Color.White)
+                    }
+                }
+            }
+        }
+    ) {
+        InvoiceCard(invoice = invoice, onClick = onClick)
     }
 }
 

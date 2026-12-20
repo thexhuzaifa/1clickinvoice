@@ -96,6 +96,18 @@ fun AppNavGraph(
                 },
                 onNewInvoiceClick = {
                     navController.navigate(NavRoutes.NewInvoice.route)
+                },
+                onMarkAsPaid = { invoiceId ->
+                    scope.launch {
+                        val id = invoiceId.toLongOrNull() ?: 0L
+                        invoiceRepository.updateInvoiceStatus(id, "PAID")
+                    }
+                },
+                onDeleteInvoice = { invoiceId ->
+                    scope.launch {
+                        val id = invoiceId.toLongOrNull() ?: 0L
+                        invoiceRepository.deleteInvoiceById(id)
+                    }
                 }
             )
         }
@@ -226,6 +238,7 @@ fun AppNavGraph(
             val invoiceId = backStackEntry.arguments?.getString("invoiceId") ?: ""
             PdfPreviewScreen(
                 invoiceId = invoiceId,
+                businessProfile = businessProfile ?: BusinessProfile(name = "1Click Solutions", phone = "+92 300 1234567", email = "info@1clicksolutions.com"),
                 onSharePdf = {},
                 onSavePdf = {},
                 onPrintPdf = {},

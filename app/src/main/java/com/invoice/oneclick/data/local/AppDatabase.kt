@@ -52,12 +52,29 @@ abstract class AppDatabase : RoomDatabase() {
                             super.onCreate(db)
                             INSTANCE?.let { database ->
                                 CoroutineScope(Dispatchers.IO).launch {
+                                    // Default Business Profile
+                                    val profileDao = database.businessProfileDao()
+                                    profileDao.insertOrUpdate(
+                                        BusinessProfileEntity(
+                                            id = 1,
+                                            name = "1Click Solutions",
+                                            phone = "+92 300 1234567",
+                                            email = "info@1clicksolutions.com",
+                                            address = "Main Boulevard, Lahore",
+                                            currencyCode = "$ — USD",
+                                            dateFormat = "DD/MM/YYYY",
+                                            invoicePrefix = "INV-"
+                                        )
+                                    )
+
+                                    // Default Items
                                     val itemDao = database.itemDao()
                                     itemDao.insertItem(ItemEntity(name = "Logo Design", defaultPrice = 150.0, unit = "Per project"))
                                     itemDao.insertItem(ItemEntity(name = "Web Development", defaultPrice = 1200.0, unit = "Per project"))
                                     itemDao.insertItem(ItemEntity(name = "Consultation", defaultPrice = 100.0, unit = "Hourly"))
                                     itemDao.insertItem(ItemEntity(name = "Maintenance", defaultPrice = 300.0, unit = "Monthly"))
 
+                                    // Default Client
                                     val clientDao = database.clientDao()
                                     clientDao.insertClient(ClientEntity(name = "Ahmed Traders", phone = "+92 300 1112233", email = "ahmed@traders.com", address = "Main Market, Lahore"))
                                 }

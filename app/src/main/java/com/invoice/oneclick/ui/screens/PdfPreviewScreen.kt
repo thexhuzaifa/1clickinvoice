@@ -62,17 +62,18 @@ import com.invoice.oneclick.util.PdfGenerator
 
 /**
  * Screen 10 - PDF Preview
- * Renders actual PDF page using PdfRenderer with icon-only action bar. Loads real business profile from Room DB.
+ * Renders actual PDF page using PdfRenderer with icon-only action bar. Receives business profile directly.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PdfPreviewScreen(
     invoiceId: String,
-    onSharePdf: () -> Unit,
-    onSavePdf: () -> Unit,
-    onPrintPdf: () -> Unit,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    businessProfile: BusinessProfile = BusinessProfile(name = "1Click Solutions", phone = "+92 300 1234567", email = "info@1clicksolutions.com", address = "Main Boulevard, Lahore"),
+    onSharePdf: () -> Unit = {},
+    onSavePdf: () -> Unit = {},
+    onPrintPdf: () -> Unit = {},
+    onBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val db = remember { AppDatabase.getDatabase(context.applicationContext) }
@@ -82,19 +83,21 @@ fun PdfPreviewScreen(
 
     var invoice by remember { mutableStateOf<Invoice?>(null) }
     var client by remember { mutableStateOf<Client?>(null) }
-    var businessProfile by remember { mutableStateOf(BusinessProfile()) }
+    var activeBusiness by remember { mutableStateOf(businessProfile) }
     var renderedBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
-    LaunchedEffect(invoiceId) {
+    LaunchedEffect(invoiceId, businessProfile) {
         val id = invoiceId.toLongOrNull() ?: 0L
         val inv = invoiceRepo.getInvoiceById(id)
         invoice = inv
         if (inv != null) {
             client = clientRepo.getClientById(inv.clientId)
         }
-        val biz = businessRepo.getBusinessProfileDirect()
-        if (biz != null) {
-            businessProfile = biz
+        val dbBiz = businessRepo.getBusinessProfileDirect()
+        if (dbBiz != null && dbBiz.name.isNotBlank()) {
+            activeBusiness = dbBiz
+        } else if (businessProfile.name.isNotBlank()) {
+            activeBusiness = businessProfile
         }
     }
 
@@ -105,14 +108,14 @@ fun PdfPreviewScreen(
 
     val currentInvoice = invoice
 
-    val pdfFile = remember(currentInvoice, client, lineItems, businessProfile) {
+    val pdfFile = remember(currentInvoice, client, lineItems, activeBusiness) {
         val inv = currentInvoice ?: Invoice(number = invoiceId.ifEmpty { "INV-0001" })
         PdfGenerator.generateInvoicePdf(
             context = context,
             invoice = inv,
             client = client,
             items = lineItems,
-            business = businessProfile,
+            business = activeBusiness,
             templateId = inv.templateId.ifEmpty { "modern" },
             isUnlocked = true
         )
