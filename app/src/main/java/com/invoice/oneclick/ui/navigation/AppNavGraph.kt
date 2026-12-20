@@ -257,7 +257,7 @@ fun AppNavGraph(
             InvoiceDetailsScreen(
                 invoiceId = invoiceId,
                 onEditInvoice = { navController.navigate(NavRoutes.NewInvoice.route) },
-                onSharePdf = { id -> navController.navigate(NavRoutes.PdfPreview.createRoute(id)) },
+                onChooseTemplate = { navController.navigate(NavRoutes.TemplatePicker.route) },
                 onBack = { navController.popBackStack() }
             )
         }

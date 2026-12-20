@@ -62,31 +62,39 @@ data class InvoiceCardUiModel(
 
 /**
  * Screen 2 - Invoices (tab)
- * Summary cards, search bar, filter chips, and swipeable invoice cards (Swipe Right: Mark Paid, Swipe Left: Delete).
+ * Summary cards, search bar, filter chips, and swipeable invoice cards.
+ * Real-time summary statistics for Total Unpaid and Paid this Month.
  */
 @Composable
 fun InvoicesScreen(
+    modifier: Modifier = Modifier,
     currencySymbol: String = "$",
     invoices: List<Invoice> = emptyList(),
     clientsList: List<Client> = emptyList(),
     onInvoiceClick: (String) -> Unit = {},
     onNewInvoiceClick: () -> Unit = {},
     onMarkAsPaid: (String) -> Unit = {},
-    onDeleteInvoice: (String) -> Unit = {},
-    modifier: Modifier = Modifier
+    onDeleteInvoice: (String) -> Unit = {}
 ) {
     var selectedFilter by remember { mutableStateOf("All") }
     var searchQuery by remember { mutableStateOf("") }
 
     val filters = listOf("All", "Draft", "Unpaid", "Paid", "Overdue")
 
+    val paidInvoices = invoices.filter { it.getComputedStatus() == InvoiceStatus.PAID }
+    val unpaidInvoices = invoices.filter { it.getComputedStatus() == InvoiceStatus.UNPAID || it.getComputedStatus() == InvoiceStatus.OVERDUE }
+
+    val totalUnpaidAmount = unpaidInvoices.sumOf { it.grandTotal }.toLong()
+    val totalPaidAmount = paidInvoices.sumOf { it.grandTotal }.toLong()
+
     val invoiceCardModels = invoices.map { inv ->
         val status = inv.getComputedStatus()
         val client = clientsList.find { it.id == inv.clientId }
+        val displayName = if (inv.clientNames.isNotBlank()) inv.clientNames else (client?.name ?: "Client #${inv.clientId}")
         InvoiceCardUiModel(
             id = inv.id.toString(),
             number = inv.number.ifEmpty { "INV-0001" },
-            clientName = client?.name ?: "Client #${inv.clientId}",
+            clientName = displayName,
             formattedAmount = "$currencySymbol ${inv.grandTotal.toLong()}",
             dateText = "Created",
             status = status
@@ -128,9 +136,9 @@ fun InvoicesScreen(
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(text = "Total unpaid", fontSize = 12.sp, color = Color.Gray)
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(text = "$currencySymbol ${invoices.filter { it.status == "UNPAID" }.sumOf { it.grandTotal }.toLong()}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = PrimaryRed)
+                        Text(text = "$currencySymbol $totalUnpaidAmount", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = PrimaryRed)
                         Spacer(modifier = Modifier.height(2.dp))
-                        Text(text = "${invoices.count { it.status == "UNPAID" }} invoices", fontSize = 11.sp, color = Color.Gray)
+                        Text(text = "${unpaidInvoices.size} invoices", fontSize = 11.sp, color = Color.Gray)
                     }
                 }
 
@@ -142,9 +150,9 @@ fun InvoicesScreen(
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(text = "Paid this month", fontSize = 12.sp, color = Color.Gray)
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(text = "$currencySymbol ${invoices.filter { it.status == "PAID" }.sumOf { it.grandTotal }.toLong()}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                        Text(text = "$currencySymbol $totalPaidAmount", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
                         Spacer(modifier = Modifier.height(2.dp))
-                        Text(text = "${invoices.count { it.status == "PAID" }} invoices", fontSize = 11.sp, color = Color.Gray)
+                        Text(text = "${paidInvoices.size} invoices", fontSize = 11.sp, color = Color.Gray)
                     }
                 }
             }

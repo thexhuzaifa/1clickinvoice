@@ -7,6 +7,7 @@ data class Invoice(
     val id: Long = 0,
     val number: String = "",
     val clientId: Long = 0,
+    val clientNames: String = "",
     val issueDate: Long = System.currentTimeMillis(),
     val dueDate: Long? = null,
     val status: String = "UNPAID",

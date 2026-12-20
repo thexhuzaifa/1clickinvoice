@@ -16,6 +16,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -50,15 +52,15 @@ import com.invoice.oneclick.util.toStyle
 
 /**
  * Screen 11 - Invoice Details
- * Detailed invoice overview loading actual database data. No mock stubs.
+ * Detailed invoice overview with vertically stacked bottom action buttons for responsive fitting.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InvoiceDetailsScreen(
     invoiceId: String,
-    onEditInvoice: (String) -> Unit,
-    onSharePdf: (String) -> Unit,
-    onBack: () -> Unit,
+    onEditInvoice: (String) -> Unit = {},
+    onChooseTemplate: (String) -> Unit = {},
+    onBack: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -88,6 +90,12 @@ fun InvoiceDetailsScreen(
     val statusStyle = status.toStyle()
     val grandTotal = currentInvoice?.grandTotal ?: 0.0
 
+    val clientDisplayName = when {
+        currentInvoice?.clientNames?.isNotBlank() == true -> currentInvoice.clientNames
+        client != null -> client!!.name
+        else -> "No client assigned"
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -98,7 +106,7 @@ fun InvoiceDetailsScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
-                .padding(bottom = 140.dp), // space for bottom sticky actions
+                .padding(bottom = 160.dp), // space for stacked bottom sticky actions
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Amount due card
@@ -142,7 +150,7 @@ fun InvoiceDetailsScreen(
                 }
             }
 
-            // Client Card
+            // Client Card (Supports Multiple Client Names)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -161,19 +169,16 @@ fun InvoiceDetailsScreen(
                             .background(Color(0xFFFFEBEE)),
                         contentAlignment = Alignment.Center
                     ) {
-                        val initial = client?.name?.take(2)?.uppercase() ?: "CL"
+                        val initial = clientDisplayName.take(2).uppercase()
                         Text(text = initial, color = PrimaryRed, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     }
 
                     Spacer(modifier = Modifier.width(14.dp))
 
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(text = client?.name ?: "No client assigned", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.Black)
+                        Text(text = clientDisplayName, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.Black)
                         if (client?.phone?.isNotEmpty() == true) {
                             Text(text = client!!.phone, fontSize = 13.sp, color = Color.Gray)
-                        }
-                        if (client?.email?.isNotEmpty() == true) {
-                            Text(text = client!!.email, fontSize = 13.sp, color = Color.Gray)
                         }
                     }
                 }
@@ -212,7 +217,7 @@ fun InvoiceDetailsScreen(
             }
         }
 
-        // Sticky bottom actions
+        // Vertically Stacked Bottom Action Buttons for Responsive Fitting
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -228,26 +233,28 @@ fun InvoiceDetailsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Button(
+                        onClick = { onChooseTemplate(invoiceId) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = PillShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryRed)
                     ) {
-                        OutlinedButton(
-                            onClick = { onEditInvoice(invoiceId) },
-                            modifier = Modifier.weight(1f).height(44.dp),
-                            shape = PillShape
-                        ) {
-                            Text("Edit", color = PrimaryRed, fontWeight = FontWeight.Bold)
-                        }
-                        OutlinedButton(
-                            onClick = { onSharePdf(invoiceId) },
-                            modifier = Modifier.weight(1f).height(44.dp),
-                            shape = PillShape
-                        ) {
-                            Text("Share PDF", color = PrimaryRed, fontWeight = FontWeight.Bold)
-                        }
+                        Text("Choose template", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    }
+
+                    OutlinedButton(
+                        onClick = { onEditInvoice(invoiceId) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = PillShape
+                    ) {
+                        Text("Edit invoice", color = PrimaryRed, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     }
                 }
             }

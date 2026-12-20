@@ -32,6 +32,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -44,6 +46,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -68,7 +71,7 @@ import com.invoice.oneclick.ui.theme.ScreenBackgroundLight
 
 /**
  * Screen 7 & 8 - New Invoice (Details & Summary flow)
- * Supports saving draft and proceeding to template picker with generated invoice data.
+ * Supports multi-client selection, multi-item selection with sticky bottom Done buttons.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,9 +86,17 @@ fun NewInvoiceScreen(
     onBack: () -> Unit = {}
 ) {
     var invoiceNo by remember { mutableStateOf("INV-0001") }
-    var issueDate by remember { mutableStateOf("") }
-    var selectedDueOption by remember { mutableStateOf("15 days") } // "Today", "7 days", "15 days", "Custom"
-    var customDueDate by remember { mutableStateOf("") }
+
+    // Date states
+    val todayFormatted = remember {
+        android.text.format.DateFormat.format("dd/MM/yyyy", System.currentTimeMillis()).toString()
+    }
+    var issueDate by remember { mutableStateOf(todayFormatted) }
+    var showIssueDatePicker by remember { mutableStateOf(false) }
+
+    var selectedDueOption by remember { mutableStateOf("7 days") } // "Today", "7 days", "Custom"
+    var customDueDate by remember { mutableStateOf(todayFormatted) }
+    var showDueDatePicker by remember { mutableStateOf(false) }
 
     var selectedClients by remember { mutableStateOf(emptyList<Client>()) }
     var showClientPicker by remember { mutableStateOf(false) }
@@ -97,20 +108,23 @@ fun NewInvoiceScreen(
 
     var discountPercent by remember { mutableDoubleStateOf(0.0) }
     var taxPercent by remember { mutableDoubleStateOf(0.0) }
-    var notes by remember { mutableStateOf("Payment due within 15 days.") }
+    var notes by remember { mutableStateOf("Payment due upon receipt.") }
 
     val calculateTotals = remember { CalculateInvoiceTotalsUseCase() }
     val calculation = calculateTotals(lineItems, discountPercent, taxPercent)
 
     fun buildInvoice(status: String): Invoice {
         val clientId = selectedClients.firstOrNull()?.id ?: 0L
+        val namesJoined = selectedClients.joinToString(", ") { it.name }
         return Invoice(
             number = invoiceNo.ifEmpty { "INV-0001" },
             clientId = clientId,
+            clientNames = namesJoined,
             status = status,
             discountPercent = discountPercent,
             taxPercent = taxPercent,
-            notes = notes
+            notes = notes,
+            grandTotal = calculation.grandTotal
         )
     }
 
@@ -127,7 +141,7 @@ fun NewInvoiceScreen(
                 .padding(bottom = 140.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Invoice No & Issue Date
+            // Invoice No & Issue Date (Clickable Date Picker)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -142,27 +156,36 @@ fun NewInvoiceScreen(
                     shape = RoundedCornerShape(12.dp)
                 )
 
-                OutlinedTextField(
-                    value = issueDate,
-                    onValueChange = { issueDate = it },
-                    label = { Text("Issue date") },
-                    placeholder = { Text("DD/MM/YYYY") },
-                    trailingIcon = { Icon(imageVector = Icons.Default.CalendarToday, contentDescription = null, tint = PrimaryRed) },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryRed, focusedLabelColor = PrimaryRed),
-                    shape = RoundedCornerShape(12.dp)
-                )
+                Box(modifier = Modifier.weight(1f)) {
+                    OutlinedTextField(
+                        value = issueDate,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Issue date") },
+                        placeholder = { Text("DD/MM/YYYY") },
+                        trailingIcon = {
+                            IconButton(onClick = { showIssueDatePicker = true }) {
+                                Icon(imageVector = Icons.Default.CalendarToday, contentDescription = "Select Date", tint = PrimaryRed)
+                            }
+                        },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showIssueDatePicker = true },
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryRed, focusedLabelColor = PrimaryRed),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
             }
 
-            // Due Date Option Chips (Today, 7 days, 15 days, Custom)
+            // Due Date Option Chips (Today, 7 days, Custom)
             Column {
                 Text(text = "Due date", fontSize = 13.sp, color = Color.Gray, modifier = Modifier.padding(bottom = 6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val dueOptions = listOf("Today", "7 days", "15 days", "Custom")
+                    val dueOptions = listOf("Today", "7 days", "Custom")
                     dueOptions.forEach { option ->
                         val selected = selectedDueOption == option
                         FilterChip(
@@ -183,16 +206,26 @@ fun NewInvoiceScreen(
 
                 if (selectedDueOption == "Custom") {
                     Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = customDueDate,
-                        onValueChange = { customDueDate = it },
-                        label = { Text("Custom due date") },
-                        placeholder = { Text("DD/MM/YYYY") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryRed, focusedLabelColor = PrimaryRed),
-                        shape = RoundedCornerShape(12.dp)
-                    )
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = customDueDate,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Custom due date") },
+                            placeholder = { Text("DD/MM/YYYY") },
+                            trailingIcon = {
+                                IconButton(onClick = { showDueDatePicker = true }) {
+                                    Icon(imageVector = Icons.Default.CalendarToday, contentDescription = "Select Custom Due Date", tint = PrimaryRed)
+                                }
+                            },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showDueDatePicker = true },
+                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryRed, focusedLabelColor = PrimaryRed),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
                 }
             }
 
@@ -290,7 +323,7 @@ fun NewInvoiceScreen(
                 ) {
                     Text(text = "ITEMS", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
                     TextButton(onClick = { showItemPicker = true }) {
-                        Text(text = "+ Select item", color = PrimaryRed, fontWeight = FontWeight.Bold)
+                        Text(text = "+ Select items", color = PrimaryRed, fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -308,7 +341,7 @@ fun NewInvoiceScreen(
                                 .padding(24.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(text = "No items added yet. Tap + Select item above.", color = Color.Gray, fontSize = 13.sp)
+                            Text(text = "No items added yet. Tap + Select items above.", color = Color.Gray, fontSize = 13.sp)
                         }
                     }
                 } else {
@@ -523,7 +556,59 @@ fun NewInvoiceScreen(
         }
     }
 
-    // Client Picker Sheet (Multiple Selection)
+    // Material 3 DatePickerDialog for Issue Date
+    if (showIssueDatePicker) {
+        val datePickerState = rememberDatePickerState()
+        DatePickerDialog(
+            onDismissRequest = { showIssueDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    val selectedMillis = datePickerState.selectedDateMillis
+                    if (selectedMillis != null) {
+                        issueDate = android.text.format.DateFormat.format("dd/MM/yyyy", selectedMillis).toString()
+                    }
+                    showIssueDatePicker = false
+                }) {
+                    Text("OK", color = PrimaryRed, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showIssueDatePicker = false }) {
+                    Text("Cancel", color = PrimaryRed)
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    // Material 3 DatePickerDialog for Custom Due Date
+    if (showDueDatePicker) {
+        val datePickerState = rememberDatePickerState()
+        DatePickerDialog(
+            onDismissRequest = { showDueDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    val selectedMillis = datePickerState.selectedDateMillis
+                    if (selectedMillis != null) {
+                        customDueDate = android.text.format.DateFormat.format("dd/MM/yyyy", selectedMillis).toString()
+                    }
+                    showDueDatePicker = false
+                }) {
+                    Text("OK", color = PrimaryRed, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDueDatePicker = false }) {
+                    Text("Cancel", color = PrimaryRed)
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    // Client Picker Sheet (Multiple Selection with Sticky Done Button)
     if (showClientPicker) {
         ClientPickerSheet(
             clients = clientsList,
@@ -547,18 +632,20 @@ fun NewInvoiceScreen(
         )
     }
 
-    // Item Picker Sheet
+    // Item Picker Sheet (Multiple Selection with Sticky Done Button)
     if (showItemPicker) {
         ItemPickerSheet(
             items = itemsList,
-            onSelectItem = { item ->
-                val lineItem = InvoiceLineItem(
-                    id = System.currentTimeMillis(),
-                    name = item.name,
-                    unitPrice = item.defaultPrice,
-                    qty = 1
-                )
-                lineItems = lineItems + lineItem
+            onSaveSelection = { selectedItems ->
+                val newLines = selectedItems.map { item ->
+                    InvoiceLineItem(
+                        id = System.currentTimeMillis() + item.id,
+                        name = item.name,
+                        unitPrice = item.defaultPrice,
+                        qty = 1
+                    )
+                }
+                lineItems = lineItems + newLines
             },
             onAddNewItem = { showAddItemSheet = true },
             onDismiss = { showItemPicker = false }
@@ -709,6 +796,7 @@ fun ClientPickerSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            // Sticky Bottom Done Button
             Button(
                 onClick = {
                     onSaveSelection(tempSelected.toList())
@@ -730,11 +818,12 @@ fun ClientPickerSheet(
 @Composable
 fun ItemPickerSheet(
     items: List<Item>,
-    onSelectItem: (Item) -> Unit,
+    onSaveSelection: (List<Item>) -> Unit,
     onAddNewItem: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
+    var tempSelected by remember { mutableStateOf(setOf<Item>()) }
     val filtered = items.filter { it.name.contains(searchQuery, ignoreCase = true) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color.White) {
@@ -748,7 +837,7 @@ fun ItemPickerSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "Select Item", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(text = "Select Items", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 TextButton(onClick = {
                     onDismiss()
                     onAddNewItem()
@@ -773,21 +862,6 @@ fun ItemPickerSheet(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Button(
-                onClick = {
-                    onDismiss()
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                shape = PillShape,
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryRed)
-            ) {
-                Text("Done", color = Color.White, fontWeight = FontWeight.Bold)
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
             if (filtered.isEmpty()) {
                 Box(
                     modifier = Modifier
@@ -798,23 +872,45 @@ fun ItemPickerSheet(
                     Text("No saved items found. Tap + New Item above to add one.", color = Color.Gray, fontSize = 13.sp)
                 }
             } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f, fill = false)
+                ) {
                     items(filtered) { item ->
+                        val isSelected = tempSelected.any { it.id == item.id }
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    onSelectItem(item)
-                                    onDismiss()
+                                    tempSelected = if (isSelected) {
+                                        tempSelected.filter { it.id != item.id }.toSet()
+                                    } else {
+                                        tempSelected + item
+                                    }
                                 },
                             shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF8F9FA))
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isSelected) Color(0xFFFFEBEE) else Color(0xFFF8F9FA)
+                            )
                         ) {
                             Row(
-                                modifier = Modifier.padding(14.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                Checkbox(
+                                    checked = isSelected,
+                                    onCheckedChange = { checked ->
+                                        tempSelected = if (checked) {
+                                            tempSelected + item
+                                        } else {
+                                            tempSelected.filter { it.id != item.id }.toSet()
+                                        }
+                                    },
+                                    colors = CheckboxDefaults.colors(checkedColor = PrimaryRed)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(text = item.name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                     Text(text = item.unit, fontSize = 12.sp, color = Color.Gray)
@@ -829,6 +925,23 @@ fun ItemPickerSheet(
                         }
                     }
                 }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Sticky Bottom Done Button
+            Button(
+                onClick = {
+                    onSaveSelection(tempSelected.toList())
+                    onDismiss()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = PillShape,
+                colors = ButtonDefaults.buttonColors(containerColor = PrimaryRed)
+            ) {
+                Text("Done (${tempSelected.size} selected)", color = Color.White, fontWeight = FontWeight.Bold)
             }
         }
     }

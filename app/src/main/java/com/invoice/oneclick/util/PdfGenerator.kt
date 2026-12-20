@@ -31,6 +31,8 @@ object PdfGenerator {
         val page = document.startPage(pageInfo)
         val canvas: Canvas = page.canvas
 
+        val currSymbol = CurrencyFormatter.extractSymbol(business.currencyCode)
+
         val paint = Paint().apply {
             color = Color.BLACK
             textSize = 12f
@@ -154,8 +156,8 @@ object PdfGenerator {
         items.forEach { item ->
             canvas.drawText(item.name, leftMargin, startY, paint)
             canvas.drawText(item.qty.toString(), leftMargin + 280f, startY, paint)
-            canvas.drawText("Rs ${item.unitPrice.toInt()}", leftMargin + 350f, startY, paint)
-            canvas.drawText("Rs ${item.total.toInt()}", rightMargin - 60f, startY, paint)
+            canvas.drawText("$currSymbol ${item.unitPrice.toInt()}", leftMargin + 350f, startY, paint)
+            canvas.drawText("$currSymbol ${item.total.toInt()}", rightMargin - 60f, startY, paint)
             startY += 22f
         }
 
@@ -170,18 +172,18 @@ object PdfGenerator {
         val rightAlignX = rightMargin - 150f
 
         canvas.drawText("Subtotal:", rightAlignX, startY, paint)
-        canvas.drawText("Rs ${subtotal.toInt()}", rightMargin - 60f, startY, paint)
+        canvas.drawText("$currSymbol ${subtotal.toInt()}", rightMargin - 60f, startY, paint)
 
         if (invoice.discountPercent > 0) {
             startY += 20f
             canvas.drawText("Discount (${invoice.discountPercent.toInt()}%):", rightAlignX, startY, paint)
-            canvas.drawText("- Rs ${discount.toInt()}", rightMargin - 60f, startY, paint)
+            canvas.drawText("- $currSymbol ${discount.toInt()}", rightMargin - 60f, startY, paint)
         }
 
         if (invoice.taxPercent > 0) {
             startY += 20f
             canvas.drawText("Tax (${invoice.taxPercent.toInt()}%):", rightAlignX, startY, paint)
-            canvas.drawText("+ Rs ${tax.toInt()}", rightMargin - 60f, startY, paint)
+            canvas.drawText("+ $currSymbol ${tax.toInt()}", rightMargin - 60f, startY, paint)
         }
 
         startY += 25f
@@ -192,7 +194,7 @@ object PdfGenerator {
         }
 
         canvas.drawText("TOTAL:", rightAlignX, startY + 2f, paint)
-        canvas.drawText("Rs ${grandTotal.toInt()}", rightMargin - 60f, startY + 2f, paint)
+        canvas.drawText("$currSymbol ${grandTotal.toInt()}", rightMargin - 60f, startY + 2f, paint)
         paint.color = Color.BLACK
         paint.typeface = Typeface.DEFAULT
 
