@@ -1,14 +1,17 @@
 package com.invoice.oneclick.ui.navigation
 
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -19,6 +22,7 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -28,7 +32,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -38,10 +44,11 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.invoice.oneclick.R
+import com.invoice.oneclick.ui.theme.PillShape
 import com.invoice.oneclick.ui.theme.PrimaryRed
 
 /**
- * Main App Scaffold with Crimson Red TopAppBar, header pill action buttons (+ New Invoice, + Add Client, + Add Item), and zero bottom FABs.
+ * Main App Scaffold with Crimson Red TopAppBar, custom frosted pill header action buttons matching user reference design.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,59 +102,20 @@ fun AppScaffold(
                 },
                 actions = {
                     if (currentRoute == NavRoutes.Invoices.route) {
-                        // Pill Button "+ New Invoice" in the header (Search icon removed)
-                        Button(
-                            onClick = { navController.navigate(NavRoutes.NewInvoice.createRoute()) },
-                            shape = RoundedCornerShape(20.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White,
-                                contentColor = PrimaryRed
-                            ),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            modifier = Modifier.padding(end = 8.dp)
-                        ) {
-                            Text(
-                                text = "+ New Invoice",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
-                            )
-                        }
+                        HeaderPillButton(
+                            label = "New",
+                            onClick = { navController.navigate(NavRoutes.NewInvoice.route) }
+                        )
                     } else if (currentRoute == NavRoutes.Clients.route) {
-                        // Pill Button "+ Add Client" in the header
-                        Button(
-                            onClick = { navController.navigate(NavRoutes.AddClientSheet.route) },
-                            shape = RoundedCornerShape(20.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White,
-                                contentColor = PrimaryRed
-                            ),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            modifier = Modifier.padding(end = 8.dp)
-                        ) {
-                            Text(
-                                text = "+ Add Client",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
-                            )
-                        }
+                        HeaderPillButton(
+                            label = "Client",
+                            onClick = { navController.navigate(NavRoutes.AddClientSheet.route) }
+                        )
                     } else if (currentRoute == NavRoutes.Items.route) {
-                        // Pill Button "+ Add Item" in the header
-                        Button(
-                            onClick = { showAddItemSheet = true },
-                            shape = RoundedCornerShape(20.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White,
-                                contentColor = PrimaryRed
-                            ),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            modifier = Modifier.padding(end = 8.dp)
-                        ) {
-                            Text(
-                                text = "+ Add Item",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
-                            )
-                        }
+                        HeaderPillButton(
+                            label = "Item",
+                            onClick = { showAddItemSheet = true }
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -251,6 +219,47 @@ fun AppScaffold(
                 onAddItemSheetDismiss = { showAddItemSheet = false },
                 modifier = Modifier.weight(1f)
             )
+        }
+    }
+}
+
+@Composable
+fun HeaderPillButton(
+    label: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = PillShape,
+        color = Color.White.copy(alpha = 0.2f),
+        modifier = Modifier
+            .padding(end = 12.dp)
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = label,
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp
+            )
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(Color.White),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "Add",
+                    tint = PrimaryRed,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
     }
 }
