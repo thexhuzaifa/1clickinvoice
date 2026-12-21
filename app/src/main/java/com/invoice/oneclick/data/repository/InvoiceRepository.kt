@@ -44,6 +44,17 @@ class InvoiceRepository(private val dao: InvoiceDao) {
         }
     }
 
+    suspend fun updateInvoiceTemplate(id: Long, templateId: String) {
+        val entity = dao.getInvoiceById(id)
+        if (entity != null) {
+            dao.updateInvoice(entity.copy(templateId = templateId))
+        }
+    }
+
+    suspend fun getLineItemsForInvoiceDirect(invoiceId: Long): List<InvoiceLineItem> {
+        return dao.getLineItemsForInvoiceDirect(invoiceId).map { it.toDomain() }
+    }
+
     suspend fun deleteInvoiceById(id: Long) {
         val entity = dao.getInvoiceById(id)
         if (entity != null) {

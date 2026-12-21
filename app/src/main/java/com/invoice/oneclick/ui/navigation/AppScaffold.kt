@@ -97,7 +97,7 @@ fun AppScaffold(
                     if (currentRoute == NavRoutes.Invoices.route) {
                         // Pill Button "+ New Invoice" in the header (Search icon removed)
                         Button(
-                            onClick = { navController.navigate(NavRoutes.NewInvoice.route) },
+                            onClick = { navController.navigate(NavRoutes.NewInvoice.createRoute()) },
                             shape = RoundedCornerShape(20.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Color.White,

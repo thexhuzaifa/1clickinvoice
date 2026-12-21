@@ -40,7 +40,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.invoice.oneclick.data.local.AppDatabase
+import com.invoice.oneclick.data.repository.BusinessProfileRepository
 import com.invoice.oneclick.data.repository.ClientRepository
+import com.invoice.oneclick.util.CurrencyFormatter
 import com.invoice.oneclick.data.repository.InvoiceRepository
 import com.invoice.oneclick.domain.model.Client
 import com.invoice.oneclick.domain.model.Invoice
@@ -70,6 +72,10 @@ fun InvoiceDetailsScreen(
 
     var invoice by remember { mutableStateOf<Invoice?>(null) }
     var client by remember { mutableStateOf<Client?>(null) }
+    val businessRepo = remember { BusinessProfileRepository(db.businessProfileDao()) }
+    val business by businessRepo.businessProfile.collectAsState(initial = null)
+    val currencyCode = business?.currencyCode ?: "$"
+    fun money(value: Double) = CurrencyFormatter.format(value, currencyCode)
 
     LaunchedEffect(invoiceId) {
         val id = invoiceId.toLongOrNull() ?: 0L
@@ -134,7 +140,7 @@ fun InvoiceDetailsScreen(
                     Spacer(modifier = Modifier.height(4.dp))
 
                     Text(
-                        text = "$ ${grandTotal.toLong()}",
+                        text = money(grandTotal),
                         fontSize = 28.sp,
                         fontWeight = FontWeight.Bold,
                         color = PrimaryRed
@@ -198,7 +204,7 @@ fun InvoiceDetailsScreen(
                         Text(text = "No items in this invoice.", fontSize = 13.sp, color = Color.Gray)
                     } else {
                         lineItems.forEach { item ->
-                            ItemDetailRow(item.name, "${item.qty} × $ ${item.unitPrice.toInt()}", "$ ${item.total.toLong()}")
+                            ItemDetailRow(item.name, "${item.qty} × ${money(item.unitPrice)}", money(item.total))
                         }
                     }
 
@@ -211,7 +217,7 @@ fun InvoiceDetailsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(text = "Grand total", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.Black)
-                        Text(text = "$ ${grandTotal.toLong()}", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = PrimaryRed)
+                        Text(text = money(grandTotal), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = PrimaryRed)
                     }
                 }
             }

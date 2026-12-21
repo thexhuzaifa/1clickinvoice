@@ -1,6 +1,22 @@
 package com.invoice.oneclick.ui.screens
 
+import android.content.Context
 import android.content.Intent
+import android.os.Bundle
+import android.os.CancellationSignal
+import android.print.PageRange
+import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
+import android.print.PrintDocumentInfo
+import android.print.PrintManager
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.aspectRatio
+import java.io.File
+import java.io.FileOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
@@ -84,7 +100,6 @@ fun PdfPreviewScreen(
     var invoice by remember { mutableStateOf<Invoice?>(null) }
     var client by remember { mutableStateOf<Client?>(null) }
     var activeBusiness by remember { mutableStateOf(businessProfile) }
-    var renderedBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
     LaunchedEffect(invoiceId, businessProfile) {
         val id = invoiceId.toLongOrNull() ?: 0L
@@ -107,36 +122,38 @@ fun PdfPreviewScreen(
     val lineItems by lineItemsFlow.collectAsState(initial = emptyList())
 
     val currentInvoice = invoice
+    var pdfFile by remember { mutableStateOf<File?>(null) }
+    var renderedPages by remember { mutableStateOf<List<Bitmap>>(emptyList()) }
 
-    val pdfFile = remember(currentInvoice, client, lineItems, activeBusiness) {
-        val inv = currentInvoice ?: Invoice(number = invoiceId.ifEmpty { "INV-0001" })
-        PdfGenerator.generateInvoicePdf(
-            context = context,
-            invoice = inv,
-            client = client,
-            items = lineItems,
-            business = activeBusiness,
-            templateId = inv.templateId.ifEmpty { "modern" },
-            isUnlocked = true
-        )
+    // Build the PDF and render every page off the main thread.
+    LaunchedEffect(currentInvoice, client, lineItems, activeBusiness) {
+        val inv = currentInvoice ?: return@LaunchedEffect
+        val (file, pages) = withContext(Dispatchers.IO) {
+            val generated = PdfGenerator.generateInvoicePdf(
+                context = context,
+                invoice = inv,
+                client = client,
+                items = lineItems,
+                business = activeBusiness,
+                templateId = inv.templateId.ifEmpty { "modern" },
+                isUnlocked = true
+            )
+            generated to renderPdfPages(generated)
+        }
+        pdfFile = file
+        renderedPages = pages
     }
 
-    // Render PDF Page 0 into Bitmap using PdfRenderer
-    LaunchedEffect(pdfFile) {
-        try {
-            val fileDescriptor = ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY)
-            val renderer = PdfRenderer(fileDescriptor)
-            if (renderer.pageCount > 0) {
-                val page = renderer.openPage(0)
-                val bitmap = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
-                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                renderedBitmap = bitmap
-                page.close()
+    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        val source = pdfFile
+        if (uri != null && source != null) {
+            val ok = try {
+                context.contentResolver.openOutputStream(uri)?.use { out -> source.inputStream().use { it.copyTo(out) } } != null
+            } catch (e: Exception) {
+                false
             }
-            renderer.close()
-            fileDescriptor.close()
-        } catch (e: Exception) {
-            e.printStackTrace()
+            Toast.makeText(context, if (ok) "Invoice PDF saved" else "Could not save the PDF", Toast.LENGTH_SHORT).show()
+            if (ok) onSavePdf()
         }
     }
 
@@ -163,31 +180,18 @@ fun PdfPreviewScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // PDF Render Card Preview
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(560.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-            ) {
-                Box(
+            if (renderedPages.isEmpty()) {
+                Card(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(8.dp),
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .aspectRatio(595f / 842f),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
-                    val bmp = renderedBitmap
-                    if (bmp != null) {
-                        Image(
-                            bitmap = bmp.asImageBitmap(),
-                            contentDescription = "PDF Render Preview",
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            text = "Rendering PDF preview...",
+                            text = if (currentInvoice == null) "Loading invoice..." else "Rendering PDF preview...",
                             fontSize = 14.sp,
                             color = Color.Gray
                         )
@@ -195,12 +199,30 @@ fun PdfPreviewScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Page 1 of 1",
-                fontSize = 12.sp,
-                color = Color.Gray
-            )
+            renderedPages.forEachIndexed { index, bmp ->
+                // PDF Render Card Preview, one card per page, A4 proportions so nothing is stretched
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(595f / 842f),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = "PDF page ${index + 1}",
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Page ${index + 1} of ${renderedPages.size}",
+                    fontSize = 12.sp,
+                    color = Color.Gray
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+            }
         }
 
         // Sticky bottom action bar (Icons Only: Share, Save, Print)
@@ -224,8 +246,10 @@ fun PdfPreviewScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Button(
+                        enabled = pdfFile != null,
                         onClick = {
-                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdfFile)
+                            val file = pdfFile ?: return@Button
+                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
                             val intent = Intent(Intent.ACTION_SEND).apply {
                                 type = "application/pdf"
                                 putExtra(Intent.EXTRA_STREAM, uri)
@@ -244,7 +268,8 @@ fun PdfPreviewScreen(
                     }
 
                     OutlinedButton(
-                        onClick = onSavePdf,
+                        enabled = pdfFile != null,
+                        onClick = { pdfFile?.let { saveLauncher.launch(it.name) } },
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp),
@@ -254,7 +279,17 @@ fun PdfPreviewScreen(
                     }
 
                     OutlinedButton(
-                        onClick = onPrintPdf,
+                        enabled = pdfFile != null,
+                        onClick = {
+                            val file = pdfFile ?: return@OutlinedButton
+                            val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager
+                            if (printManager == null) {
+                                Toast.makeText(context, "Printing is not available on this device", Toast.LENGTH_SHORT).show()
+                            } else {
+                                printManager.print(file.nameWithoutExtension, PdfFilePrintAdapter(file), PrintAttributes.Builder().build())
+                                onPrintPdf()
+                            }
+                        },
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp),
@@ -264,6 +299,64 @@ fun PdfPreviewScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Renders every page of a PDF file to bitmaps (1.5x for sharp text). */
+private fun renderPdfPages(file: File): List<Bitmap> {
+    val pages = mutableListOf<Bitmap>()
+    try {
+        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+            PdfRenderer(fd).use { renderer ->
+                for (i in 0 until renderer.pageCount) {
+                    renderer.openPage(i).use { page ->
+                        val bitmap = Bitmap.createBitmap((page.width * 1.5f).toInt(), (page.height * 1.5f).toInt(), Bitmap.Config.ARGB_8888)
+                        bitmap.eraseColor(android.graphics.Color.WHITE)
+                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        pages += bitmap
+                    }
+                }
+            }
+        }
+    } catch (e: Exception) {
+        e.printStackTrace()
+    }
+    return pages
+}
+
+/** Hands an already generated PDF file to the Android print framework. */
+private class PdfFilePrintAdapter(private val file: File) : PrintDocumentAdapter() {
+    override fun onLayout(
+        oldAttributes: PrintAttributes?,
+        newAttributes: PrintAttributes?,
+        cancellationSignal: CancellationSignal?,
+        callback: LayoutResultCallback,
+        extras: Bundle?
+    ) {
+        if (cancellationSignal?.isCanceled == true) {
+            callback.onLayoutCancelled()
+            return
+        }
+        val info = PrintDocumentInfo.Builder(file.name)
+            .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+            .build()
+        callback.onLayoutFinished(info, true)
+    }
+
+    override fun onWrite(
+        pages: Array<out PageRange>?,
+        destination: ParcelFileDescriptor,
+        cancellationSignal: CancellationSignal?,
+        callback: WriteResultCallback
+    ) {
+        try {
+            file.inputStream().use { input ->
+                FileOutputStream(destination.fileDescriptor).use { output -> input.copyTo(output) }
+            }
+            callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+        } catch (e: Exception) {
+            callback.onWriteFailed(e.message)
         }
     }
 }

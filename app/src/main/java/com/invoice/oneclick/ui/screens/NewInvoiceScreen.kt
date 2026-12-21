@@ -65,6 +65,8 @@ import com.invoice.oneclick.domain.model.Invoice
 import com.invoice.oneclick.domain.model.InvoiceLineItem
 import com.invoice.oneclick.domain.model.Item
 import com.invoice.oneclick.domain.usecase.CalculateInvoiceTotalsUseCase
+import com.invoice.oneclick.util.CurrencyFormatter
+import com.invoice.oneclick.util.InvoiceDates
 import com.invoice.oneclick.ui.theme.PillShape
 import com.invoice.oneclick.ui.theme.PrimaryRed
 import com.invoice.oneclick.ui.theme.ScreenBackgroundLight
@@ -83,32 +85,52 @@ fun NewInvoiceScreen(
     onSaveItem: (Item) -> Unit = {},
     onSaveDraft: (Invoice, List<InvoiceLineItem>) -> Unit = { _, _ -> },
     onSaveAndProceed: (Invoice, List<InvoiceLineItem>) -> Unit = { _, _ -> },
-    onBack: () -> Unit = {}
+    onBack: () -> Unit = {},
+    currencyCode: String = "$",
+    suggestedInvoiceNumber: String = "INV-0001",
+    defaultTaxPercent: Double = 0.0,
+    defaultNotes: String = "Payment due upon receipt.",
+    existingInvoice: Invoice? = null,
+    existingLineItems: List<InvoiceLineItem> = emptyList()
 ) {
-    var invoiceNo by remember { mutableStateOf("INV-0001") }
+    val currencySymbol = remember(currencyCode) { CurrencyFormatter.extractSymbol(currencyCode) }
+    fun money(value: Double) = CurrencyFormatter.format(value, currencyCode)
+
+    var invoiceNo by remember { mutableStateOf(existingInvoice?.number ?: suggestedInvoiceNumber) }
 
     // Date states
-    val todayFormatted = remember {
-        android.text.format.DateFormat.format("dd/MM/yyyy", System.currentTimeMillis()).toString()
-    }
-    var issueDate by remember { mutableStateOf(todayFormatted) }
+    val initialIssueMillis = existingInvoice?.issueDate ?: System.currentTimeMillis()
+    val todayFormatted = remember { InvoiceDates.format(System.currentTimeMillis()) }
+    var issueDate by remember { mutableStateOf(InvoiceDates.format(initialIssueMillis)) }
     var showIssueDatePicker by remember { mutableStateOf(false) }
 
-    var selectedDueOption by remember { mutableStateOf("7 days") } // "Today", "7 days", "Custom"
-    var customDueDate by remember { mutableStateOf(todayFormatted) }
+    var selectedDueOption by remember {
+        mutableStateOf(if (existingInvoice != null) InvoiceDates.dueOptionFor(existingInvoice.issueDate, existingInvoice.dueDate) else "7 days")
+    } // "Today", "7 days", "Custom"
+    var customDueDate by remember { mutableStateOf(existingInvoice?.dueDate?.let { InvoiceDates.format(it) } ?: todayFormatted) }
     var showDueDatePicker by remember { mutableStateOf(false) }
 
-    var selectedClients by remember { mutableStateOf(emptyList<Client>()) }
+    var selectedClients by remember {
+        mutableStateOf(
+            if (existingInvoice == null) emptyList() else {
+                val names = existingInvoice.clientNames.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                val byName = names.mapNotNull { name -> clientsList.firstOrNull { it.name == name } }
+                byName.ifEmpty { clientsList.filter { it.id == existingInvoice.clientId } }
+            }
+        )
+    }
     var showClientPicker by remember { mutableStateOf(false) }
     var showAddClientSheet by remember { mutableStateOf(false) }
 
-    var lineItems by remember { mutableStateOf(emptyList<InvoiceLineItem>()) }
+    var lineItems by remember {
+        mutableStateOf(existingLineItems.mapIndexed { i, item -> item.copy(id = System.currentTimeMillis() + i) })
+    }
     var showItemPicker by remember { mutableStateOf(false) }
     var showAddItemSheet by remember { mutableStateOf(false) }
 
-    var discountPercent by remember { mutableDoubleStateOf(0.0) }
-    var taxPercent by remember { mutableDoubleStateOf(0.0) }
-    var notes by remember { mutableStateOf("Payment due upon receipt.") }
+    var discountPercent by remember { mutableDoubleStateOf(existingInvoice?.discountPercent ?: 0.0) }
+    var taxPercent by remember { mutableDoubleStateOf(existingInvoice?.taxPercent ?: defaultTaxPercent) }
+    var notes by remember { mutableStateOf(existingInvoice?.notes ?: defaultNotes) }
 
     val calculateTotals = remember { CalculateInvoiceTotalsUseCase() }
     val calculation = calculateTotals(lineItems, discountPercent, taxPercent)
@@ -116,10 +138,13 @@ fun NewInvoiceScreen(
     fun buildInvoice(status: String): Invoice {
         val clientId = selectedClients.firstOrNull()?.id ?: 0L
         val namesJoined = selectedClients.joinToString(", ") { it.name }
+        val issueMillis = InvoiceDates.parse(issueDate) ?: initialIssueMillis
         return Invoice(
-            number = invoiceNo.ifEmpty { "INV-0001" },
+            number = invoiceNo.trim().ifEmpty { suggestedInvoiceNumber },
             clientId = clientId,
             clientNames = namesJoined,
+            issueDate = issueMillis,
+            dueDate = InvoiceDates.dueDate(selectedDueOption, issueMillis, customDueDate),
             status = status,
             discountPercent = discountPercent,
             taxPercent = taxPercent,
@@ -377,17 +402,14 @@ fun NewInvoiceScreen(
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    OutlinedTextField(
-                                        value = if (item.unitPrice > 0) item.unitPrice.toInt().toString() else "",
-                                        onValueChange = { newPrice ->
-                                            val p = newPrice.toDoubleOrNull() ?: 0.0
-                                            lineItems = lineItems.toMutableList().also {
-                                                it[index] = item.copy(unitPrice = p)
-                                            }
+                                    DecimalTextField(
+                                        value = item.unitPrice,
+                                        stateKey = item.id,
+                                        onValueChange = { p ->
+                                            lineItems = lineItems.map { if (it.id == item.id) it.copy(unitPrice = p) else it }
                                         },
-                                        label = { Text("Unit price") },
-                                        prefix = { Text("$ ") },
-                                        singleLine = true,
+                                        label = "Unit price",
+                                        prefix = "$currencySymbol ",
                                         modifier = Modifier.weight(1f),
                                         shape = RoundedCornerShape(10.dp)
                                     )
@@ -422,7 +444,7 @@ fun NewInvoiceScreen(
                                     }
 
                                     Text(
-                                        text = "$ ${item.total.toLong()}",
+                                        text = money(item.total),
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 15.sp,
                                         color = Color.Black
@@ -439,20 +461,20 @@ fun NewInvoiceScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedTextField(
-                    value = if (discountPercent > 0) discountPercent.toString() else "",
-                    onValueChange = { discountPercent = it.toDoubleOrNull() ?: 0.0 },
-                    label = { Text("Discount (%)") },
-                    singleLine = true,
+                DecimalTextField(
+                    value = discountPercent,
+                    stateKey = "discount",
+                    onValueChange = { discountPercent = it.coerceIn(0.0, 100.0) },
+                    label = "Discount (%)",
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp)
                 )
 
-                OutlinedTextField(
-                    value = if (taxPercent > 0) taxPercent.toString() else "",
-                    onValueChange = { taxPercent = it.toDoubleOrNull() ?: 0.0 },
-                    label = { Text("Tax (%)") },
-                    singleLine = true,
+                DecimalTextField(
+                    value = taxPercent,
+                    stateKey = "tax",
+                    onValueChange = { taxPercent = it.coerceAtLeast(0.0) },
+                    label = "Tax (%)",
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp)
                 )
@@ -478,12 +500,12 @@ fun NewInvoiceScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    NewInvoiceSummaryRow("Subtotal", "$ ${calculation.subtotal.toLong()}", Color.Black)
+                    NewInvoiceSummaryRow("Subtotal", money(calculation.subtotal), Color.Black)
                     if (calculation.discountAmount > 0) {
-                        NewInvoiceSummaryRow("Discount (${calculation.discountPercent.toInt()}%)", "- $ ${calculation.discountAmount.toLong()}", PrimaryRed)
+                        NewInvoiceSummaryRow("Discount (${CurrencyFormatter.formatPercent(calculation.discountPercent)}%)", "- " + money(calculation.discountAmount), PrimaryRed)
                     }
                     if (calculation.taxAmount > 0) {
-                        NewInvoiceSummaryRow("Tax (${calculation.taxPercent.toInt()}%)", "+ $ ${calculation.taxAmount.toLong()}", Color(0xFF2E7D32))
+                        NewInvoiceSummaryRow("Tax (${CurrencyFormatter.formatPercent(calculation.taxPercent)}%)", "+ " + money(calculation.taxAmount), Color(0xFF2E7D32))
                     }
 
                     Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(Color(0xFFDDDDDD)))
@@ -494,7 +516,7 @@ fun NewInvoiceScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(text = "Grand total", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.Black, maxLines = 1)
-                        Text(text = "$ ${calculation.grandTotal.toLong()}", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = PrimaryRed, maxLines = 1)
+                        Text(text = money(calculation.grandTotal), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = PrimaryRed, maxLines = 1)
                     }
                 }
             }
@@ -523,7 +545,7 @@ fun NewInvoiceScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(text = "Grand total", fontSize = 11.sp, color = Color.Gray, maxLines = 1)
                         Text(
-                            text = "$ ${calculation.grandTotal.toLong()}",
+                            text = money(calculation.grandTotal),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = PrimaryRed,
@@ -565,7 +587,7 @@ fun NewInvoiceScreen(
                 TextButton(onClick = {
                     val selectedMillis = datePickerState.selectedDateMillis
                     if (selectedMillis != null) {
-                        issueDate = android.text.format.DateFormat.format("dd/MM/yyyy", selectedMillis).toString()
+                        issueDate = InvoiceDates.formatPickerDate(selectedMillis)
                     }
                     showIssueDatePicker = false
                 }) {
@@ -591,7 +613,7 @@ fun NewInvoiceScreen(
                 TextButton(onClick = {
                     val selectedMillis = datePickerState.selectedDateMillis
                     if (selectedMillis != null) {
-                        customDueDate = android.text.format.DateFormat.format("dd/MM/yyyy", selectedMillis).toString()
+                        customDueDate = InvoiceDates.formatPickerDate(selectedMillis)
                     }
                     showDueDatePicker = false
                 }) {
@@ -636,6 +658,7 @@ fun NewInvoiceScreen(
     if (showItemPicker) {
         ItemPickerSheet(
             items = itemsList,
+            currencyCode = currencyCode,
             onSaveSelection = { selectedItems ->
                 val newLines = selectedItems.map { item ->
                     InvoiceLineItem(
@@ -820,7 +843,8 @@ fun ItemPickerSheet(
     items: List<Item>,
     onSaveSelection: (List<Item>) -> Unit,
     onAddNewItem: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    currencyCode: String = "$"
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var tempSelected by remember { mutableStateOf(setOf<Item>()) }
@@ -916,7 +940,7 @@ fun ItemPickerSheet(
                                     Text(text = item.unit, fontSize = 12.sp, color = Color.Gray)
                                 }
                                 Text(
-                                    text = "$ ${item.defaultPrice.toInt()}",
+                                    text = CurrencyFormatter.format(item.defaultPrice, currencyCode),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp,
                                     color = PrimaryRed
@@ -945,4 +969,39 @@ fun ItemPickerSheet(
             }
         }
     }
+}
+
+/**
+ * Number field that keeps what the user typed (e.g. "12." or "0.5") instead of
+ * reformatting on every keystroke, and reports the parsed value.
+ */
+@Composable
+fun DecimalTextField(
+    value: Double,
+    stateKey: Any,
+    onValueChange: (Double) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    prefix: String? = null,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(12.dp)
+) {
+    var text by remember(stateKey) {
+        mutableStateOf(if (value == 0.0) "" else CurrencyFormatter.formatPercent(value))
+    }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { input ->
+            val cleaned = input.replace(',', '.')
+            if (cleaned.isEmpty() || cleaned.matches(Regex("^\\d{0,9}(\\.\\d{0,2})?$"))) {
+                text = cleaned
+                onValueChange(cleaned.toDoubleOrNull() ?: 0.0)
+            }
+        },
+        label = { Text(label) },
+        prefix = if (prefix != null) { { Text(prefix) } } else null,
+        singleLine = true,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+        modifier = modifier,
+        shape = shape
+    )
 }

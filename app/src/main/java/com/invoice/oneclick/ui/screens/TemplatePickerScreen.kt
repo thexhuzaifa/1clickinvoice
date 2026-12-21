@@ -1,5 +1,7 @@
 package com.invoice.oneclick.ui.screens
 
+import com.invoice.oneclick.util.InvoiceTemplates
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -45,7 +48,8 @@ data class TemplateInfo(
     val id: String,
     val name: String,
     val description: String,
-    val accentColor: Color
+    val accentColor: Color,
+    val layout: InvoiceTemplates.Layout = InvoiceTemplates.Layout.BANNER
 )
 
 /**
@@ -57,22 +61,14 @@ data class TemplateInfo(
 fun TemplatePickerScreen(
     onTemplateSelected: (String) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    initialTemplateId: String = InvoiceTemplates.DEFAULT_ID
 ) {
-    var selectedTemplate by remember { mutableStateOf("modern") }
+    var selectedTemplate by remember { mutableStateOf(InvoiceTemplates.byId(initialTemplateId).id) }
 
-    val templates = listOf(
-        TemplateInfo("modern", "1. Modern Header", "Full colored top banner header with white typography", Color(0xFFE53935)),
-        TemplateInfo("classic", "2. Classic Boxed", "Traditional formal financial statement style with boxed outlines", Color(0xFF212121)),
-        TemplateInfo("minimal", "3. Minimalist Split", "Airy white space with split dual-column header", Color(0xFF607D8B)),
-        TemplateInfo("executive", "4. Executive Sidebar", "Left vertical accent sidebar bar with structured metadata", Color(0xFF1A237E)),
-        TemplateInfo("emerald", "5. Emerald Corporate", "Fresh professional green band with boxed totals", Color(0xFF2E7D32)),
-        TemplateInfo("sunset", "6. Sunset Creative", "Warm creative orange top accent and pill badges", Color(0xFFE65100)),
-        TemplateInfo("purple", "7. Royal Premium", "Elegant royal purple banner and clean grid lines", Color(0xFF4A148C)),
-        TemplateInfo("slate", "8. Slate Tech", "Modern dark slate gray tech & SaaS format", Color(0xFF37474F)),
-        TemplateInfo("teal", "9. Teal Ocean", "Vibrant teal ocean accent for modern agencies", Color(0xFF00796B)),
-        TemplateInfo("charcoal", "10. Charcoal Bold", "Strong dark charcoal contrast, industrial bold style", Color(0xFF212121))
-    )
+    val templates = remember {
+        InvoiceTemplates.all.map { TemplateInfo(it.id, it.name, it.description, Color(it.accent), it.layout) }
+    }
 
     val currentTemplateName = templates.find { it.id == selectedTemplate }?.name ?: "Modern"
     val buttonText = "Use $currentTemplateName"
@@ -170,17 +166,12 @@ fun TemplateCard(
             Box(
                 modifier = Modifier
                     .size(50.dp, 65.dp)
+                    .clip(RoundedCornerShape(6.dp))
                     .background(Color(0xFFFAFAFA), RoundedCornerShape(6.dp))
                     .border(1.dp, Color(0xFFEEEEEE), RoundedCornerShape(6.dp)),
                 contentAlignment = Alignment.TopCenter
             ) {
-                Column(modifier = Modifier.padding(4.dp)) {
-                    Box(modifier = Modifier.fillMaxWidth().height(10.dp).background(template.accentColor, RoundedCornerShape(2.dp)))
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Box(modifier = Modifier.fillMaxWidth(0.8f).height(3.dp).background(Color.LightGray))
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Box(modifier = Modifier.fillMaxWidth(0.5f).height(3.dp).background(Color.LightGray))
-                }
+                TemplateThumbnail(template)
             }
 
             Spacer(modifier = Modifier.width(14.dp))
@@ -207,6 +198,70 @@ fun TemplateCard(
                 onClick = onClick,
                 colors = RadioButtonDefaults.colors(selectedColor = PrimaryRed)
             )
+        }
+    }
+}
+
+/** Small sketch of each layout so the 10 templates look different in the list, not just in color. */
+@Composable
+private fun TemplateThumbnail(template: TemplateInfo) {
+    val accent = template.accentColor
+    val bar = Color(0xFFDDDDDD)
+    @Composable
+    fun lines(widths: List<Float> = listOf(0.8f, 0.6f, 0.7f)) {
+        widths.forEach { w ->
+            Box(modifier = Modifier.fillMaxWidth(w).height(3.dp).background(bar))
+            Spacer(modifier = Modifier.height(3.dp))
+        }
+    }
+    when (template.layout) {
+        InvoiceTemplates.Layout.BANNER, InvoiceTemplates.Layout.DARK -> Column {
+            Box(modifier = Modifier.fillMaxWidth().height(16.dp).background(accent))
+            Column(modifier = Modifier.padding(4.dp)) { lines() }
+        }
+        InvoiceTemplates.Layout.CLASSIC -> Column(modifier = Modifier.padding(4.dp)) {
+            Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(accent))
+            Spacer(modifier = Modifier.height(4.dp))
+            Box(modifier = Modifier.fillMaxWidth().height(26.dp).border(1.dp, accent))
+        }
+        InvoiceTemplates.Layout.MINIMAL -> Row(modifier = Modifier.padding(4.dp)) {
+            Box(modifier = Modifier.width(16.dp).height(6.dp).background(accent.copy(alpha = 0.6f)))
+            Spacer(modifier = Modifier.width(4.dp))
+            Column { lines(listOf(1f, 0.7f)) }
+        }
+        InvoiceTemplates.Layout.SIDEBAR -> Row {
+            Box(modifier = Modifier.width(6.dp).height(65.dp).background(accent))
+            Column(modifier = Modifier.padding(4.dp)) { lines() }
+        }
+        InvoiceTemplates.Layout.BAND -> Column(modifier = Modifier.padding(top = 4.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 4.dp)) { lines(listOf(0.6f)) }
+            Box(modifier = Modifier.fillMaxWidth().height(8.dp).background(accent))
+            Column(modifier = Modifier.padding(4.dp)) { lines(listOf(1f, 1f)) }
+        }
+        InvoiceTemplates.Layout.STRIP -> Column {
+            Box(modifier = Modifier.fillMaxWidth().height(3.dp).background(accent))
+            Column(modifier = Modifier.padding(4.dp), horizontalAlignment = Alignment.End) {
+                Box(modifier = Modifier.width(20.dp).height(7.dp).background(accent, RoundedCornerShape(4.dp)))
+                Spacer(modifier = Modifier.height(4.dp))
+                lines()
+            }
+        }
+        InvoiceTemplates.Layout.GRID -> Column {
+            Box(modifier = Modifier.fillMaxWidth().height(10.dp).background(accent))
+            Box(modifier = Modifier.padding(4.dp).fillMaxWidth().height(24.dp).border(1.dp, accent.copy(alpha = 0.4f)))
+        }
+        InvoiceTemplates.Layout.ROUNDED -> Column(modifier = Modifier.padding(4.dp)) {
+            Box(modifier = Modifier.fillMaxWidth().height(14.dp).background(accent, RoundedCornerShape(5.dp)))
+            Spacer(modifier = Modifier.height(4.dp))
+            lines()
+        }
+        InvoiceTemplates.Layout.BOLD -> Column {
+            Box(modifier = Modifier.fillMaxWidth().height(4.dp).background(accent))
+            Column(modifier = Modifier.padding(4.dp)) {
+                Box(modifier = Modifier.fillMaxWidth(0.9f).height(8.dp).background(accent))
+                Spacer(modifier = Modifier.height(4.dp))
+                lines(listOf(0.7f, 0.5f))
+            }
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.invoice.oneclick.ui.screens
 
+import com.invoice.oneclick.util.CurrencyFormatter
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -53,7 +55,8 @@ fun ItemsScreen(
     showAddItemSheet: Boolean = false,
     onAddItemSheetDismiss: () -> Unit = {},
     onSaveItem: (item: Item) -> Unit = {},
-    onDeleteItem: (item: Item) -> Unit = {}
+    onDeleteItem: (item: Item) -> Unit = {},
+    currencyCode: String = "$"
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var editingItem by remember { mutableStateOf<Item?>(null) }
@@ -109,7 +112,8 @@ fun ItemsScreen(
                         ItemCard(
                             item = item,
                             onClick = { editingItem = item },
-                            onDelete = { onDeleteItem(item) }
+                            onDelete = { onDeleteItem(item) },
+                            currencyCode = currencyCode
                         )
                     }
                 }
@@ -132,7 +136,7 @@ fun ItemsScreen(
     editingItem?.let { item ->
         AddItemSheet(
             initialName = item.name,
-            initialPrice = if (item.defaultPrice > 0) item.defaultPrice.toInt().toString() else "",
+            initialPrice = if (item.defaultPrice > 0) CurrencyFormatter.formatPercent(item.defaultPrice) else "",
             initialUnit = item.unit,
             onDismiss = { editingItem = null },
             onSaveItem = { name, price, unit ->
@@ -148,7 +152,8 @@ fun ItemsScreen(
 fun ItemCard(
     item: Item,
     onClick: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    currencyCode: String = "$"
 ) {
     val initial = item.name.firstOrNull()?.uppercase() ?: "I"
 
@@ -199,7 +204,7 @@ fun ItemCard(
             }
 
             Text(
-                text = "$ ${item.defaultPrice.toInt()}",
+                text = CurrencyFormatter.format(item.defaultPrice, currencyCode),
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp,
                 color = Color.Black

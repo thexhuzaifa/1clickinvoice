@@ -18,8 +18,13 @@ sealed class NavRoutes(val route: String) {
     object Items : NavRoutes("items")
     object Settings : NavRoutes("settings")
     object AddClientSheet : NavRoutes("add_client")
-    object NewInvoice : NavRoutes("new_invoice")
-    object TemplatePicker : NavRoutes("template_picker")
+    object NewInvoice : NavRoutes("new_invoice?invoiceId={invoiceId}") {
+        /** Blank invoice when [invoiceId] is null, otherwise opens that invoice (or draft) for editing. */
+        fun createRoute(invoiceId: String? = null) = if (invoiceId == null) "new_invoice" else "new_invoice?invoiceId=$invoiceId"
+    }
+    object TemplatePicker : NavRoutes("template_picker/{invoiceId}") {
+        fun createRoute(invoiceId: String) = "template_picker/$invoiceId"
+    }
     object PdfPreview : NavRoutes("pdf_preview/{invoiceId}") {
         fun createRoute(invoiceId: String) = "pdf_preview/$invoiceId"
     }

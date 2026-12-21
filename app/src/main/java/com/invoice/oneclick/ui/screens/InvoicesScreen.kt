@@ -1,5 +1,7 @@
 package com.invoice.oneclick.ui.screens
 
+import com.invoice.oneclick.util.CurrencyFormatter
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -84,8 +86,8 @@ fun InvoicesScreen(
     val paidInvoices = invoices.filter { it.getComputedStatus() == InvoiceStatus.PAID }
     val unpaidInvoices = invoices.filter { it.getComputedStatus() == InvoiceStatus.UNPAID || it.getComputedStatus() == InvoiceStatus.OVERDUE }
 
-    val totalUnpaidAmount = unpaidInvoices.sumOf { it.grandTotal }.toLong()
-    val totalPaidAmount = paidInvoices.sumOf { it.grandTotal }.toLong()
+    val totalUnpaidAmount = CurrencyFormatter.formatNumber(unpaidInvoices.sumOf { it.grandTotal }, currencySymbol)
+    val totalPaidAmount = CurrencyFormatter.formatNumber(paidInvoices.sumOf { it.grandTotal }, currencySymbol)
 
     val invoiceCardModels = invoices.map { inv ->
         val status = inv.getComputedStatus()
@@ -95,7 +97,7 @@ fun InvoicesScreen(
             id = inv.id.toString(),
             number = inv.number.ifEmpty { "INV-0001" },
             clientName = displayName,
-            formattedAmount = "$currencySymbol ${inv.grandTotal.toLong()}",
+            formattedAmount = "$currencySymbol ${CurrencyFormatter.formatNumber(inv.grandTotal, currencySymbol)}",
             dateText = "Created",
             status = status
         )
