@@ -85,7 +85,7 @@ import com.invoice.oneclick.util.PdfGenerator
 fun PdfPreviewScreen(
     invoiceId: String,
     modifier: Modifier = Modifier,
-    businessProfile: BusinessProfile = BusinessProfile(name = "1Click Solutions", phone = "+92 300 1234567", email = "info@1clicksolutions.com", address = "Main Boulevard, Lahore"),
+    businessProfile: BusinessProfile = BusinessProfile(),
     onSharePdf: () -> Unit = {},
     onSavePdf: () -> Unit = {},
     onPrintPdf: () -> Unit = {},

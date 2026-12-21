@@ -9,19 +9,15 @@ import kotlinx.coroutines.flow.update
 
 data class InvoiceDetailsUiState(
     val invoiceId: String = "",
-    val invoiceNumber: String = "INV-0006",
-    val amountDue: String = "Rs 24,500",
-    val dueStatusText: String = "Due 12 Dec 2026 · 8 days overdue",
-    val clientName: String = "Ahmed Traders",
-    val clientPhone: String = "+92 300 1112233",
-    val issueDateText: String = "Issued 28 Nov 2026",
-    val lineItems: List<InvoiceLineItem> = listOf(
-        InvoiceLineItem(name = "Logo design", unitPrice = 15000.0, qty = 1),
-        InvoiceLineItem(name = "Website maintenance", unitPrice = 8000.0, qty = 1),
-        InvoiceLineItem(name = "Tailoring - shirt", unitPrice = 1500.0, qty = 1)
-    ),
-    val grandTotalText: String = "Rs 24,500",
-    val status: String = "OVERDUE",
+    val invoiceNumber: String = "",
+    val amountDue: String = "$ 0",
+    val dueStatusText: String = "",
+    val clientName: String = "",
+    val clientPhone: String = "",
+    val issueDateText: String = "",
+    val lineItems: List<InvoiceLineItem> = emptyList(),
+    val grandTotalText: String = "$ 0",
+    val status: String = "UNPAID",
     val isLoading: Boolean = false
 )
 
@@ -30,6 +26,6 @@ class InvoiceDetailsViewModel : ViewModel() {
     val uiState: StateFlow<InvoiceDetailsUiState> = _uiState.asStateFlow()
 
     fun markAsPaid() {
-        _uiState.update { it.copy(status = "PAID", amountDue = "Rs 0") }
+        _uiState.update { it.copy(status = "PAID", amountDue = "$ 0") }
     }
 }

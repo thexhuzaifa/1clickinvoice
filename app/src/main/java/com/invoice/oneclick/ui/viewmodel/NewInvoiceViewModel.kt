@@ -8,22 +8,19 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 data class NewInvoiceUiState(
-    val invoiceNumber: String = "INV-0007",
+    val invoiceNumber: String = "INV-0001",
     val issueDate: Long = System.currentTimeMillis(),
-    val dueDate: Long? = System.currentTimeMillis() + 14 * 24 * 3600 * 1000L,
-    val clientName: String = "Ahmed Traders",
-    val clientPhone: String = "+92 300 1112233",
-    val lineItems: List<InvoiceLineItem> = listOf(
-        InvoiceLineItem(name = "Logo design", unitPrice = 15000.0, qty = 1),
-        InvoiceLineItem(name = "Tailoring - shirt", unitPrice = 1800.0, qty = 5)
-    ),
-    val discountPercent: Double = 10.0,
-    val taxPercent: Double = 5.0,
-    val notes: String = "Payment due within 15 days.",
-    val subtotal: Double = 24000.0,
-    val discountAmount: Double = 2400.0,
-    val taxAmount: Double = 1080.0,
-    val grandTotal: Double = 22680.0,
+    val dueDate: Long? = null,
+    val clientName: String = "",
+    val clientPhone: String = "",
+    val lineItems: List<InvoiceLineItem> = emptyList(),
+    val discountPercent: Double = 0.0,
+    val taxPercent: Double = 0.0,
+    val notes: String = "Payment due upon receipt.",
+    val subtotal: Double = 0.0,
+    val discountAmount: Double = 0.0,
+    val taxAmount: Double = 0.0,
+    val grandTotal: Double = 0.0,
     val isSaving: Boolean = false
 )
 

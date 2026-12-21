@@ -301,7 +301,7 @@ fun AppNavGraph(
             val invoiceId = backStackEntry.arguments?.getString("invoiceId") ?: ""
             PdfPreviewScreen(
                 invoiceId = invoiceId,
-                businessProfile = businessProfile ?: BusinessProfile(name = "1Click Solutions", phone = "+92 300 1234567", email = "info@1clicksolutions.com"),
+                businessProfile = businessProfile ?: BusinessProfile(),
                 onBack = {
                     navController.popBackStack()
                 }
