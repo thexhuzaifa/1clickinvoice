@@ -44,6 +44,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
@@ -78,7 +79,7 @@ import com.invoice.oneclick.util.PdfGenerator
 
 /**
  * Screen 10 - PDF Preview
- * Renders actual PDF page using PdfRenderer with icon-only action bar. Receives business profile directly.
+ * Renders actual PDF page using PdfRenderer with CircularProgressIndicator loading animation and icon action bar.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -190,11 +191,7 @@ fun PdfPreviewScreen(
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = if (currentInvoice == null) "Loading invoice..." else "Rendering PDF preview...",
-                            fontSize = 14.sp,
-                            color = Color.Gray
-                        )
+                        CircularProgressIndicator(color = PrimaryRed)
                     }
                 }
             }
