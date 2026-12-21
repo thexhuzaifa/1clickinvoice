@@ -48,7 +48,7 @@ import com.invoice.oneclick.ui.theme.PillShape
 import com.invoice.oneclick.ui.theme.PrimaryRed
 
 /**
- * Main App Scaffold with Crimson Red TopAppBar, custom frosted pill header action buttons matching user reference design.
+ * Main App Scaffold with Crimson Red TopAppBar, custom frosted pill header action buttons ("New Invoice", "Add Client", "Add Item") with circular plus icon.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,17 +103,17 @@ fun AppScaffold(
                 actions = {
                     if (currentRoute == NavRoutes.Invoices.route) {
                         HeaderPillButton(
-                            label = "New",
+                            label = "New Invoice",
                             onClick = { navController.navigate(NavRoutes.NewInvoice.route) }
                         )
                     } else if (currentRoute == NavRoutes.Clients.route) {
                         HeaderPillButton(
-                            label = "Client",
+                            label = "Add Client",
                             onClick = { navController.navigate(NavRoutes.AddClientSheet.route) }
                         )
                     } else if (currentRoute == NavRoutes.Items.route) {
                         HeaderPillButton(
-                            label = "Item",
+                            label = "Add Item",
                             onClick = { showAddItemSheet = true }
                         )
                     }
