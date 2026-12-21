@@ -276,7 +276,7 @@ fun AppNavGraph(
             val currentTemplate by produceState<String?>(initialValue = null, invoiceId) {
                 value = invoiceRepository.getInvoiceById(invoiceId.toLongOrNull() ?: 0L)?.templateId ?: InvoiceTemplates.DEFAULT_ID
             }
-            val initial = currentTemplate ?: return@composable
+            val initial = currentTemplate ?: "modern"
             TemplatePickerScreen(
                 initialTemplateId = initial,
                 onTemplateSelected = { templateId ->

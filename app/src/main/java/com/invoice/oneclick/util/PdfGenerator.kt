@@ -522,7 +522,7 @@ internal class InvoiceRenderer(
         if (calc.taxAmount > 0) {
             y += 18f
             c.text("Tax (${CurrencyFormatter.formatPercent(calc.taxPercent)}%)", labelX, y, label)
-            c.text("+ " + money(calc.taxAmount), amountX, y, value)
+            c.text("- " + money(calc.taxAmount), amountX, y, value)
         }
         y += 26f
         drawTotalRow(c, labelX, y)

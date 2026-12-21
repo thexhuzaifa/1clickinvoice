@@ -17,7 +17,7 @@ class CalculateInvoiceTotalsUseCase {
         val subtotalAfterDiscount = (subtotal - discountAmount).coerceAtLeast(0.0)
 
         val taxAmount = roundTo2Decimals(subtotalAfterDiscount * (taxPercent / 100.0))
-        val grandTotal = roundTo2Decimals(subtotalAfterDiscount + taxAmount)
+        val grandTotal = roundTo2Decimals((subtotalAfterDiscount - taxAmount).coerceAtLeast(0.0))
 
         return InvoiceCalculation(
             subtotal = subtotal,

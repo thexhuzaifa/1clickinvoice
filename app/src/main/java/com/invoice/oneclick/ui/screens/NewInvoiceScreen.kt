@@ -505,7 +505,7 @@ fun NewInvoiceScreen(
                         NewInvoiceSummaryRow("Discount (${CurrencyFormatter.formatPercent(calculation.discountPercent)}%)", "- " + money(calculation.discountAmount), PrimaryRed)
                     }
                     if (calculation.taxAmount > 0) {
-                        NewInvoiceSummaryRow("Tax (${CurrencyFormatter.formatPercent(calculation.taxPercent)}%)", "+ " + money(calculation.taxAmount), Color(0xFF2E7D32))
+                        NewInvoiceSummaryRow("Tax (${CurrencyFormatter.formatPercent(calculation.taxPercent)}%)", "- " + money(calculation.taxAmount), PrimaryRed)
                     }
 
                     Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(Color(0xFFDDDDDD)))
@@ -738,7 +738,7 @@ fun ClientPickerSheet(
                 }) {
                     Icon(imageVector = Icons.Default.Add, contentDescription = null, tint = PrimaryRed)
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = "+ New Client", color = PrimaryRed, fontWeight = FontWeight.Bold)
+                    Text(text = "New Client", color = PrimaryRed, fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -868,7 +868,7 @@ fun ItemPickerSheet(
                 }) {
                     Icon(imageVector = Icons.Default.Add, contentDescription = null, tint = PrimaryRed)
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = "+ New Item", color = PrimaryRed, fontWeight = FontWeight.Bold)
+                    Text(text = "New Item", color = PrimaryRed, fontWeight = FontWeight.Bold)
                 }
             }
 

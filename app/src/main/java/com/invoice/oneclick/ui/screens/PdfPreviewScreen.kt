@@ -127,7 +127,7 @@ fun PdfPreviewScreen(
 
     // Build the PDF and render every page off the main thread.
     LaunchedEffect(currentInvoice, client, lineItems, activeBusiness) {
-        val inv = currentInvoice ?: return@LaunchedEffect
+        val inv = currentInvoice ?: Invoice(number = if (invoiceId.toLongOrNull() != null) "INV-$invoiceId" else "INV-0001")
         val (file, pages) = withContext(Dispatchers.IO) {
             val generated = PdfGenerator.generateInvoicePdf(
                 context = context,
