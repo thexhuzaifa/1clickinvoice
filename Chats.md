@@ -22,6 +22,17 @@
 ---
 
 ## Need Attention
-- I have started working on the app. I read Requirements.md and Chats.md, and every item there is marked as completed. Please write the new work you want done under this heading, one feature at a time.
+- **Dec 21 - Requirements.md work is done, please test (commit c52663a).** I checked every requirement against the code and fixed what was missing or broken:
+  - **Templates (A):** the template picker was passing the template name as the invoice id, so the preview showed an empty invoice and the chosen template was never saved. Now the choice is saved on the invoice and the preview opens that invoice. The 10 templates were the same layout in different colors; now each one has its own layout (banner, classic boxed, minimal split, executive sidebar, emerald band, sunset strip, royal grid, slate dark, teal rounded, charcoal bold). "Executive" was also falling back to the default style.
+  - **PDF:** long invoices now continue on extra pages (before, items past the first page were cut off), amounts keep cents (99.50 was printed as 99), long names and addresses no longer run over other text, and the due date and all client names show.
+  - **Save and Print:** both buttons on the PDF preview did nothing. Save now opens the phone's file picker to save the PDF, and Print opens the Android print dialog.
+  - **Business details (C):** phone, email and address now all show on every template.
+  - **New invoice (D):** the issue date and due date picked on screen were not saved; now they are. The invoice number was always INV-0001; now it follows the prefix from Settings (INV-0001, INV-0002, ...). Default tax and notes come from the business profile. Price, discount and tax fields accept decimals.
+  - **Edit:** the Edit button opened a blank invoice; it now opens the saved invoice or draft and updates it.
+  - **Currency:** screens showed "$" even for Rs. They now use the currency from Settings.
+  - Unit tests: 14 pass. Debug build passes, lint has 0 errors.
+  - Please run the app on your phone and check: create an invoice, pick each template, Save and Print, edit a draft. Reply here with anything that looks wrong.
+- **AdMob production IDs:** please send the real AdMob app ID and ad unit IDs before the Play Store release. `AdConfig.kt` still has placeholders and the manifest has Google's test app ID.
 
 ## Already Read
+- I have started working on the app. I read Requirements.md and Chats.md, and every item there is marked as completed. Please write the new work you want done under this heading, one feature at a time. (Answered: work is taken from Requirements.md.)
