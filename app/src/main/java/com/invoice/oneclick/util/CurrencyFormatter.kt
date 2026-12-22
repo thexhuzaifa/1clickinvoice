@@ -1,63 +1,78 @@
 package com.invoice.oneclick.util
 
 import java.text.DecimalFormat
-import java.text.DecimalFormatSymbols
-import java.util.Locale
 
 object CurrencyFormatter {
 
     /**
-     * Extracts symbol from raw currency choice (e.g. "$ — USD" -> "$", "Rs — PKR" -> "Rs", "€ — EUR" -> "€", "£ — GBP" -> "£").
+     * Extracts symbol from raw currency choice (Top 10 currencies).
      */
     fun extractSymbol(rawCurrency: String): String {
         val trimmed = rawCurrency.trim()
         return when {
             trimmed.startsWith("$") -> "$"
-            trimmed.startsWith("Rs", ignoreCase = true) -> "Rs"
             trimmed.startsWith("€") -> "€"
             trimmed.startsWith("£") -> "£"
-            trimmed.contains("PKR", ignoreCase = true) -> "Rs"
+            trimmed.startsWith("Rs", ignoreCase = true) -> "Rs"
+            trimmed.startsWith("₹") -> "₹"
+            trimmed.startsWith("C$") -> "C$"
+            trimmed.startsWith("A$") -> "A$"
+            trimmed.startsWith("¥") -> "¥"
+            trimmed.startsWith("د.إ") -> "د.إ"
+            trimmed.startsWith("ر.س") -> "ر.س"
+            trimmed.contains("USD", ignoreCase = true) -> "$"
             trimmed.contains("EUR", ignoreCase = true) -> "€"
             trimmed.contains("GBP", ignoreCase = true) -> "£"
-            trimmed.contains("USD", ignoreCase = true) -> "$"
-            trimmed.isNotEmpty() -> trimmed.take(3)
+            trimmed.contains("PKR", ignoreCase = true) -> "Rs"
+            trimmed.contains("INR", ignoreCase = true) -> "₹"
+            trimmed.contains("CAD", ignoreCase = true) -> "C$"
+            trimmed.contains("AUD", ignoreCase = true) -> "A$"
+            trimmed.contains("JPY", ignoreCase = true) -> "¥"
+            trimmed.contains("AED", ignoreCase = true) -> "د.إ"
+            trimmed.contains("SAR", ignoreCase = true) -> "ر.س"
             else -> "$"
         }
     }
 
     /**
-     * Formats amount with active currency symbol and proper digit grouping.
-     * Whole amounts show no decimals ("$ 1,200"); amounts with cents keep two ("$ 99.50").
+     * Formats amount with active currency symbol and proper digit grouping, keeping cents when needed.
      */
     fun format(amount: Double, rawCurrency: String = "$"): String {
         val symbol = extractSymbol(rawCurrency)
-        return "$symbol ${formatNumber(amount, symbol)}"
-    }
-
-    /**
-     * Number part only, grouped for the given symbol (South Asian grouping for Rs).
-     */
-    fun formatNumber(amount: Double, symbol: String = "$"): String {
-        val negative = amount < 0
-        val cents = Math.round(Math.abs(amount) * 100.0)
-        val whole = cents / 100
-        val fraction = (cents % 100).toInt()
-        val grouped = if (symbol.equals("Rs", ignoreCase = true)) {
-            formatSouthAsian(whole)
+        val formattedNumber = if (symbol.equals("Rs", ignoreCase = true) || symbol.equals("₹", ignoreCase = true)) {
+            formatSouthAsianWithCents(amount)
         } else {
-            DecimalFormat("#,##0", DecimalFormatSymbols(Locale.US)).format(whole)
+            val pattern = if (amount % 1.0 != 0.0) "#,##0.00" else "#,##0"
+            val formatter = DecimalFormat(pattern)
+            formatter.format(amount)
         }
-        val withFraction = if (fraction == 0) grouped else grouped + "." + fraction.toString().padStart(2, '0')
-        return if (negative) "-$withFraction" else withFraction
+        return "$symbol $formattedNumber"
     }
 
-    /**
-     * Percent without needless decimals: 10.0 -> "10", 7.5 -> "7.5", 12.25 -> "12.25".
-     */
-    fun formatPercent(value: Double): String {
-        val rounded = Math.round(value * 100.0) / 100.0
-        return if (rounded == Math.floor(rounded)) rounded.toLong().toString()
-        else rounded.toString().trimEnd('0').trimEnd('.')
+    fun formatNumber(value: Double, symbol: String): String {
+        return if (symbol.equals("Rs", ignoreCase = true) || symbol.equals("₹", ignoreCase = true)) {
+            formatSouthAsianWithCents(value)
+        } else {
+            val pattern = if (value % 1.0 != 0.0) "#,##0.00" else "#,##0"
+            val formatter = DecimalFormat(pattern)
+            formatter.format(value)
+        }
+    }
+
+    fun formatPercent(percent: Double): String {
+        return if (percent % 1.0 == 0.0) percent.toInt().toString() else percent.toString()
+    }
+
+    private fun formatSouthAsianWithCents(n: Double): String {
+        val longPart = n.toLong()
+        val decimalPart = kotlin.math.round((n - longPart) * 100).toLong()
+        val formattedInt = formatSouthAsian(longPart)
+        return if (decimalPart > 0) {
+            val decStr = if (decimalPart < 10) "0$decimalPart" else decimalPart.toString()
+            "$formattedInt.$decStr"
+        } else {
+            formattedInt
+        }
     }
 
     private fun formatSouthAsian(n: Long): String {

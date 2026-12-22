@@ -66,7 +66,18 @@ fun OnboardingScreen(
     var logoUri by remember { mutableStateOf<Uri?>(null) }
 
     var expandedCurrency by remember { mutableStateOf(false) }
-    val currencyOptions = listOf("$ — USD", "Rs — PKR", "€ — EUR", "£ — GBP")
+    val currencyOptions = listOf(
+        "$ — USD (US Dollar)",
+        "€ — EUR (Euro)",
+        "£ — GBP (British Pound)",
+        "Rs — PKR (Pakistani Rupee)",
+        "₹ — INR (Indian Rupee)",
+        "C$ — CAD (Canadian Dollar)",
+        "A$ — AUD (Australian Dollar)",
+        "¥ — JPY (Japanese Yen)",
+        "د.إ — AED (UAE Dirham)",
+        "ر.س — SAR (Saudi Riyal)"
+    )
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()

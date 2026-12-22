@@ -218,7 +218,18 @@ fun SettingsScreen(
     activeDialog?.let { dialogType ->
         when (dialogType) {
             "CURRENCY" -> {
-                val currencies = listOf("$ — USD", "Rs — PKR", "€ — EUR", "£ — GBP")
+                val currencies = listOf(
+                    "$ — USD (US Dollar)",
+                    "€ — EUR (Euro)",
+                    "£ — GBP (British Pound)",
+                    "Rs — PKR (Pakistani Rupee)",
+                    "₹ — INR (Indian Rupee)",
+                    "C$ — CAD (Canadian Dollar)",
+                    "A$ — AUD (Australian Dollar)",
+                    "¥ — JPY (Japanese Yen)",
+                    "د.إ — AED (UAE Dirham)",
+                    "ر.س — SAR (Saudi Riyal)"
+                )
                 var selectedCurrency by remember { mutableStateOf(editValue) }
                 AlertDialog(
                     onDismissRequest = { activeDialog = null },
