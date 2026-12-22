@@ -22,11 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
@@ -50,7 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
@@ -87,9 +82,7 @@ fun InvoicesScreen(
     onNewInvoiceClick: () -> Unit = {},
     onMarkAsPaid: (String) -> Unit = {},
     onDeleteInvoice: (String) -> Unit = {},
-    businessName: String = "",
-    onAddClientClick: () -> Unit = {},
-    onItemsClick: () -> Unit = {}
+    businessName: String = ""
 ) {
     var selectedFilter by remember { mutableStateOf("All") }
     var searchQuery by remember { mutableStateOf("") }
@@ -194,43 +187,6 @@ fun InvoicesScreen(
                 }
             }
 
-            item(key = "actions_title") { SectionTitle("Quick Actions") }
-
-            item(key = "action_create") {
-                QuickActionCard(
-                    icon = Icons.AutoMirrored.Filled.ReceiptLong,
-                    title = "Create Invoice",
-                    subtitle = "Client, items and template in one go",
-                    onClick = onNewInvoiceClick,
-                    showChevron = true,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-            }
-
-            item(key = "action_row") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    QuickActionCard(
-                        icon = Icons.Default.PersonAdd,
-                        title = "Add Client",
-                        subtitle = "New customer",
-                        onClick = onAddClientClick,
-                        modifier = Modifier.weight(1f)
-                    )
-                    QuickActionCard(
-                        icon = Icons.Default.Inventory2,
-                        title = "Items",
-                        subtitle = "Your services",
-                        onClick = onItemsClick,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
             item(key = "recent_title") { SectionTitle("Recent Invoices") }
 
             // Search Field
@@ -285,7 +241,7 @@ fun InvoicesScreen(
             if (filteredInvoices.isEmpty()) {
                 item(key = "empty") {
                     Text(
-                        text = if (invoices.isEmpty()) "No invoices yet. Tap Create Invoice to make your first one." else "No invoices match this search.",
+                        text = if (invoices.isEmpty()) "No invoices yet. Tap New Invoice at the top to make your first one." else "No invoices match this search.",
                         color = Color.Gray,
                         fontSize = 14.sp,
                         textAlign = TextAlign.Center,
@@ -339,44 +295,6 @@ private fun SummaryCard(title: String, amount: String, amountColor: Color, capti
             Text(text = amount, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = amountColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(modifier = Modifier.height(2.dp))
             Text(text = caption, fontSize = 11.sp, color = Color.Gray)
-        }
-    }
-}
-
-/** White rounded action card with a red icon, in the style of the reference home screen. */
-@Composable
-private fun QuickActionCard(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    showChevron: Boolean = false
-) {
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = if (showChevron) 20.dp else 18.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(imageVector = icon, contentDescription = null, tint = PrimaryRed, modifier = Modifier.size(if (showChevron) 32.dp else 28.dp))
-            Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = title, fontSize = if (showChevron) 17.sp else 15.sp, fontWeight = FontWeight.Bold, color = Color.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(text = subtitle, fontSize = 12.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (showChevron) {
-                Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color.LightGray)
-            }
         }
     }
 }

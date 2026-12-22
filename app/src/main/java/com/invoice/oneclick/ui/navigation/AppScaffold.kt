@@ -12,9 +12,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -116,13 +112,11 @@ fun AppScaffold(
                     } else if (currentRoute == NavRoutes.Clients.route) {
                         HeaderPillButton(
                             label = "Add Client",
-                            leadingIcon = Icons.Default.Person,
                             onClick = { navController.navigate(NavRoutes.AddClientSheet.route) }
                         )
                     } else if (currentRoute == NavRoutes.Items.route) {
                         HeaderPillButton(
                             label = "Add Item",
-                            leadingIcon = Icons.Default.Inventory2,
                             onClick = { showAddItemSheet = true }
                         )
                     }
@@ -232,55 +226,41 @@ fun AppScaffold(
     }
 }
 
-/** Colors taken from the pill design Huzaifa sent (light peach pill, dark brown text and round + button). */
-private val PillContainer = Color(0xFFFFE9CC)
-private val PillContent = Color(0xFF7A5418)
-
 @Composable
 fun HeaderPillButton(
     label: String,
-    onClick: () -> Unit,
-    leadingIcon: ImageVector = Icons.Default.Bolt
+    onClick: () -> Unit
 ) {
     Surface(
         shape = PillShape,
-        color = PillContainer,
+        color = Color.White.copy(alpha = 0.2f),
         modifier = Modifier
             .padding(end = 12.dp)
-            .clip(PillShape)
             .clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                imageVector = leadingIcon,
-                contentDescription = null,
-                tint = PillContent,
-                modifier = Modifier.size(18.dp)
-            )
             Text(
                 text = label,
-                color = PillContent,
+                color = Color.White,
                 fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
-                maxLines = 1
+                fontSize = 13.sp
             )
             Box(
                 modifier = Modifier
-                    .padding(start = 2.dp)
-                    .size(30.dp)
+                    .size(26.dp)
                     .clip(CircleShape)
-                    .background(PillContent),
+                    .background(Color.White),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
                     contentDescription = "Add",
-                    tint = Color.White,
-                    modifier = Modifier.size(18.dp)
+                    tint = PrimaryRed,
+                    modifier = Modifier.size(16.dp)
                 )
             }
         }
