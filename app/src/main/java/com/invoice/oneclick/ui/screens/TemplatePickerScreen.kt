@@ -64,7 +64,7 @@ fun TemplatePickerScreen(
     onBack: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var selectedTemplate by remember { mutableStateOf(initialTemplateId) }
+    var selectedTemplate by remember(initialTemplateId) { mutableStateOf(initialTemplateId) }
 
     val templates = listOf(
         TemplateInfo("modern", "1. Modern Red", "Crimson header banner", Color(0xFFA00000)),

@@ -16,6 +16,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +29,7 @@ import com.invoice.oneclick.ui.theme.OneClickInvoiceTheme
 import com.invoice.oneclick.ui.theme.PrimaryRed
 import com.invoice.oneclick.ui.theme.ScreenBackgroundLight
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
@@ -45,13 +47,29 @@ class MainActivity : ComponentActivity() {
                 else -> isSystemInDarkTheme()
             }
 
+            // Both values start as null (unknown) so the first frame never shows the setup screen by mistake.
             var isProfileExists by remember { mutableStateOf<Boolean?>(null) }
-            val onboardingCompleted by userPreferences.isOnboardingCompleted.collectAsState(initial = false)
+            val onboardingFlow = remember { userPreferences.isOnboardingCompleted.map<Boolean, Boolean?> { it } }
+            val onboardingCompleted by onboardingFlow.collectAsState(initial = null)
 
             LaunchedEffect(Unit) {
-                withContext(Dispatchers.IO) {
+                val exists = withContext(Dispatchers.IO) {
                     val biz = db.businessProfileDao().getBusinessProfileDirect()
-                    isProfileExists = biz != null && biz.name.isNotBlank()
+                    biz != null && biz.name.isNotBlank()
+                }
+                isProfileExists = exists
+                // A saved business profile means setup is done, even if the flag was never written.
+                if (exists) userPreferences.setOnboardingCompleted(true)
+            }
+
+            // Decide the first screen once. Locking it keeps the app from rebuilding (and cancelling the
+            // profile save) when setup finishes, and keeps the setup screen from coming back on later launches.
+            var startDestination by rememberSaveable { mutableStateOf<String?>(null) }
+            if (startDestination == null && onboardingCompleted != null && isProfileExists != null) {
+                startDestination = if (onboardingCompleted == true || isProfileExists == true) {
+                    NavRoutes.Invoices.route
+                } else {
+                    NavRoutes.Onboarding.route
                 }
             }
 
@@ -59,17 +77,11 @@ class MainActivity : ComponentActivity() {
                 val windowSizeClass = calculateWindowSizeClass(activity = this)
                 val navController = rememberNavController()
 
-                val profileReady = isProfileExists == true || onboardingCompleted
-                if (profileReady) {
+                val start = startDestination
+                if (start != null) {
                     AppScaffold(
                         navController = navController,
-                        startDestination = NavRoutes.Invoices.route,
-                        widthSizeClass = windowSizeClass.widthSizeClass
-                    )
-                } else if (isProfileExists == false) {
-                    AppScaffold(
-                        navController = navController,
-                        startDestination = NavRoutes.Onboarding.route,
+                        startDestination = start,
                         widthSizeClass = windowSizeClass.widthSizeClass
                     )
                 } else {

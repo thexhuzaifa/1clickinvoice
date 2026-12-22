@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -73,7 +74,7 @@ fun AppNavGraph(
             OnboardingScreen(
                 onFinishOnboarding = { name, phone, currency, defaultTax, logoUri ->
                     scope.launch {
-                        userPreferences.setOnboardingCompleted(true)
+                        // Save the profile first, then mark setup done, then leave the setup screen.
                         val profile = BusinessProfile(
                             name = name,
                             phone = phone,
@@ -82,9 +83,10 @@ fun AppNavGraph(
                             logoUri = logoUri
                         )
                         businessProfileRepository.saveBusinessProfile(profile)
-                    }
-                    navController.navigate(NavRoutes.Invoices.route) {
-                        popUpTo(NavRoutes.Onboarding.route) { inclusive = true }
+                        userPreferences.setOnboardingCompleted(true)
+                        navController.navigate(NavRoutes.Invoices.route) {
+                            popUpTo(NavRoutes.Onboarding.route) { inclusive = true }
+                        }
                     }
                 }
             )
@@ -95,6 +97,15 @@ fun AppNavGraph(
             val currencySymbol = CurrencyFormatter.extractSymbol(businessProfile?.currencyCode ?: "$")
             InvoicesScreen(
                 currencySymbol = currencySymbol,
+                businessName = businessProfile?.name.orEmpty(),
+                onAddClientClick = { navController.navigate(NavRoutes.AddClientSheet.route) },
+                onItemsClick = {
+                    navController.navigate(NavRoutes.Items.route) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
                 invoices = invoicesList,
                 clientsList = clientsList,
                 onInvoiceClick = { invoiceId ->
