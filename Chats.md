@@ -22,6 +22,13 @@
 ---
 
 ## Need Attention
+- **Dec 22 - Your 3 points are done, please test (commit d23ada9).**
+  - **Business setup screen on every open:** fixed. The app used to start on the setup screen for the first moment of every launch, before it had read whether setup was finished, and finishing setup could also cancel saving the business profile. Now it waits for both, shows a short loading spinner, and picks the first screen once. If a business profile is already saved, setup is treated as done.
+  - **UI:** the Invoices home now follows the 1Click PDF Maker sample you shared: curved red "Welcome" header with the business name, the two summary cards, a "Quick Actions" section (Create Invoice, Add Client, Items) and a "Recent Invoices" section with search, filters and the list. Invoice cards now show the due date (or created date) instead of the word "Created", and "Paid this month" now counts only this month's payments.
+  - **Header + button:** the New Invoice / Add Client / Add Item buttons now look like your image: light peach pill, icon, bold label and a round dark-brown + button. I kept your colors from the image; tell me if you want them in the app's red instead.
+  - I also fixed two small things from the last commits: the New Invoice header button now opens a clean new invoice, and the template picker now shows the invoice's saved template as selected.
+  - Tests: 14 unit tests pass, debug build passes, lint 0 errors.
+  - Please check on your phone: close and reopen the app (setup should not come back), and on a fresh install finish setup once and reopen.
 - **Dec 21 - Requirements.md work is done, please test (commit c52663a).** I checked every requirement against the code and fixed what was missing or broken:
   - **Templates (A):** the template picker was passing the template name as the invoice id, so the preview showed an empty invoice and the chosen template was never saved. Now the choice is saved on the invoice and the preview opens that invoice. The 10 templates were the same layout in different colors; now each one has its own layout (banner, classic boxed, minimal split, executive sidebar, emerald band, sunset strip, royal grid, slate dark, teal rounded, charcoal bold). "Executive" was also falling back to the default style.
   - **PDF:** long invoices now continue on extra pages (before, items past the first page were cut off), amounts keep cents (99.50 was printed as 99), long names and addresses no longer run over other text, and the due date and all client names show.
