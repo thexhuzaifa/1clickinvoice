@@ -22,6 +22,10 @@
 ---
 
 ## Need Attention
+- **Dec 22 - Header + button back to before, Quick Actions removed (commit 860e9ed).** As you asked: the New Invoice / Add Client / Add Item header buttons are back to your frosted pill with the round white + (same as your commit 75668eb), and the Quick Actions section is gone from the home screen. The welcome header, the summary cards and Recent Invoices stay. Tests pass and the build is clean. Please check it on your phone and reply here if anything else should change.
+- **AdMob production IDs:** please send the real AdMob app ID and ad unit IDs before the Play Store release. `AdConfig.kt` still has placeholders and the manifest has Google's test app ID.
+
+## Already Read
 - **Dec 22 - Your 3 points are done, please test (commit d23ada9).**
   - **Business setup screen on every open:** fixed. The app used to start on the setup screen for the first moment of every launch, before it had read whether setup was finished, and finishing setup could also cancel saving the business profile. Now it waits for both, shows a short loading spinner, and picks the first screen once. If a business profile is already saved, setup is treated as done.
   - **UI:** the Invoices home now follows the 1Click PDF Maker sample you shared: curved red "Welcome" header with the business name, the two summary cards, a "Quick Actions" section (Create Invoice, Add Client, Items) and a "Recent Invoices" section with search, filters and the list. Invoice cards now show the due date (or created date) instead of the word "Created", and "Paid this month" now counts only this month's payments.
@@ -29,6 +33,7 @@
   - I also fixed two small things from the last commits: the New Invoice header button now opens a clean new invoice, and the template picker now shows the invoice's saved template as selected.
   - Tests: 14 unit tests pass, debug build passes, lint 0 errors.
   - Please check on your phone: close and reopen the app (setup should not come back), and on a fresh install finish setup once and reopen.
+  - (Answered Dec 22: Huzaifa said everything else is fine.)
 - **Dec 21 - Requirements.md work is done, please test (commit c52663a).** I checked every requirement against the code and fixed what was missing or broken:
   - **Templates (A):** the template picker was passing the template name as the invoice id, so the preview showed an empty invoice and the chosen template was never saved. Now the choice is saved on the invoice and the preview opens that invoice. The 10 templates were the same layout in different colors; now each one has its own layout (banner, classic boxed, minimal split, executive sidebar, emerald band, sunset strip, royal grid, slate dark, teal rounded, charcoal bold). "Executive" was also falling back to the default style.
   - **PDF:** long invoices now continue on extra pages (before, items past the first page were cut off), amounts keep cents (99.50 was printed as 99), long names and addresses no longer run over other text, and the due date and all client names show.
@@ -39,7 +44,5 @@
   - **Currency:** screens showed "$" even for Rs. They now use the currency from Settings.
   - Unit tests: 14 pass. Debug build passes, lint has 0 errors.
   - Please run the app on your phone and check: create an invoice, pick each template, Save and Print, edit a draft. Reply here with anything that looks wrong.
-- **AdMob production IDs:** please send the real AdMob app ID and ad unit IDs before the Play Store release. `AdConfig.kt` still has placeholders and the manifest has Google's test app ID.
-
-## Already Read
+  - (Answered Dec 22: Huzaifa said everything else is fine.)
 - I have started working on the app. I read Requirements.md and Chats.md, and every item there is marked as completed. Please write the new work you want done under this heading, one feature at a time. (Answered: work is taken from Requirements.md.)
