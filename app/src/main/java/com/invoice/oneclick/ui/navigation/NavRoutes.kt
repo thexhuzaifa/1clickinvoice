@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.invoice.oneclick.R
 
 /**
- * Navigation destination route definitions for Screens 1-11.
+ * Navigation destination route definitions for Screens 1-12.
  */
 sealed class NavRoutes(val route: String) {
     object Onboarding : NavRoutes("onboarding")
@@ -19,7 +19,6 @@ sealed class NavRoutes(val route: String) {
     object Settings : NavRoutes("settings")
     object AddClientSheet : NavRoutes("add_client")
     object NewInvoice : NavRoutes("new_invoice?invoiceId={invoiceId}") {
-        /** Blank invoice when [invoiceId] is null, otherwise opens that invoice (or draft) for editing. */
         fun createRoute(invoiceId: String? = null) = if (invoiceId == null) "new_invoice" else "new_invoice?invoiceId=$invoiceId"
     }
     object TemplatePicker : NavRoutes("template_picker/{invoiceId}") {
@@ -31,6 +30,7 @@ sealed class NavRoutes(val route: String) {
     object InvoiceDetails : NavRoutes("invoice_details/{invoiceId}") {
         fun createRoute(invoiceId: String) = "invoice_details/$invoiceId"
     }
+    object Notifications : NavRoutes("notifications")
 }
 
 /**

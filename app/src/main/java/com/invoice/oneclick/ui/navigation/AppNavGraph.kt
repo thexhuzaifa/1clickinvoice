@@ -29,12 +29,11 @@ import com.invoice.oneclick.ui.screens.InvoiceDetailsScreen
 import com.invoice.oneclick.ui.screens.InvoicesScreen
 import com.invoice.oneclick.ui.screens.ItemsScreen
 import com.invoice.oneclick.ui.screens.NewInvoiceScreen
+import com.invoice.oneclick.ui.screens.NotificationsScreen
 import com.invoice.oneclick.ui.screens.OnboardingScreen
 import com.invoice.oneclick.ui.screens.PdfPreviewScreen
 import com.invoice.oneclick.ui.screens.SettingsScreen
 import com.invoice.oneclick.ui.screens.TemplatePickerScreen
-import com.invoice.oneclick.util.CurrencyFormatter
-import com.invoice.oneclick.util.InvoiceNumbering
 import com.invoice.oneclick.util.InvoiceTemplates
 import kotlinx.coroutines.launch
 
@@ -73,7 +72,7 @@ fun AppNavGraph(
             OnboardingScreen(
                 onFinishOnboarding = { name, phone, currency, defaultTax, logoUri ->
                     scope.launch {
-                        // Save the profile first, then mark setup done, then leave the setup screen.
+                        userPreferences.setOnboardingCompleted(true)
                         val profile = BusinessProfile(
                             name = name,
                             phone = phone,
@@ -82,10 +81,9 @@ fun AppNavGraph(
                             logoUri = logoUri
                         )
                         businessProfileRepository.saveBusinessProfile(profile)
-                        userPreferences.setOnboardingCompleted(true)
-                        navController.navigate(NavRoutes.Invoices.route) {
-                            popUpTo(NavRoutes.Onboarding.route) { inclusive = true }
-                        }
+                    }
+                    navController.navigate(NavRoutes.Invoices.route) {
+                        popUpTo(NavRoutes.Onboarding.route) { inclusive = true }
                     }
                 }
             )
@@ -93,10 +91,9 @@ fun AppNavGraph(
 
         // Screen 2 - Invoices (tab)
         composable(NavRoutes.Invoices.route) {
-            val currencySymbol = CurrencyFormatter.extractSymbol(businessProfile?.currencyCode ?: "$")
+            val currencySymbol = businessProfile?.currencyCode?.take(1)?.ifEmpty { "$" } ?: "$"
             InvoicesScreen(
                 currencySymbol = currencySymbol,
-                businessName = businessProfile?.name.orEmpty(),
                 invoices = invoicesList,
                 clientsList = clientsList,
                 onInvoiceClick = { invoiceId ->
@@ -146,7 +143,6 @@ fun AppNavGraph(
         composable(NavRoutes.Items.route) {
             ItemsScreen(
                 itemsList = itemsList,
-                currencyCode = businessProfile?.currencyCode ?: "$",
                 showAddItemSheet = showAddItemSheet,
                 onAddItemSheetDismiss = onAddItemSheetDismiss,
                 onSaveItem = { item ->
@@ -192,26 +188,25 @@ fun AppNavGraph(
             )
         }
 
-        // Screen 7 & 8 - New Invoice Details & Summary (also used to edit an existing invoice or draft)
+        // Screen 7 & 8 - New Invoice Details & Summary
         composable(
             route = NavRoutes.NewInvoice.route,
-            arguments = listOf(navArgument("invoiceId") {
-                type = NavType.StringType
-                nullable = true
-                defaultValue = null
-            })
+            arguments = listOf(navArgument("invoiceId") { nullable = true; type = NavType.StringType })
         ) { backStackEntry ->
-            val editId = backStackEntry.arguments?.getString("invoiceId")?.toLongOrNull()
-            val existing by produceState<Pair<Invoice, List<InvoiceLineItem>>?>(initialValue = null, editId) {
-                value = editId?.let { id ->
-                    invoiceRepository.getInvoiceById(id)?.let { inv -> inv to invoiceRepository.getLineItemsForInvoiceDirect(id) }
+            val invoiceId = backStackEntry.arguments?.getString("invoiceId")
+            val existing by produceState<Pair<Invoice, List<InvoiceLineItem>>?>(initialValue = null, invoiceId) {
+                if (invoiceId != null) {
+                    val id = invoiceId.toLongOrNull() ?: 0L
+                    val inv = invoiceRepository.getInvoiceById(id)
+                    if (inv != null) {
+                        val items = invoiceRepository.getLineItemsForInvoiceDirect(id)
+                        value = inv to items
+                    }
                 }
             }
-            if (editId != null && existing == null) return@composable // wait until the invoice is loaded
-
             val profile = businessProfile ?: BusinessProfile()
-            val suggestedNumber = remember(invoicesList, profile.invoicePrefix) {
-                InvoiceNumbering.nextNumber(profile.invoicePrefix, invoicesList.map { it.number })
+            val suggestedNumber = remember(invoicesList) {
+                com.invoice.oneclick.util.InvoiceNumbering.nextNumber(profile.invoicePrefix, invoicesList.map { it.number })
             }
 
             // Saves a new invoice or updates the one being edited; returns its id.
@@ -280,6 +275,7 @@ fun AppNavGraph(
             }
             val initial = currentTemplate ?: "modern"
             TemplatePickerScreen(
+                invoiceId = invoiceId,
                 initialTemplateId = initial,
                 onTemplateSelected = { templateId ->
                     scope.launch {
@@ -321,6 +317,15 @@ fun AppNavGraph(
                 onEditInvoice = { id -> navController.navigate(NavRoutes.NewInvoice.createRoute(id)) },
                 onChooseTemplate = { id -> navController.navigate(NavRoutes.TemplatePicker.createRoute(id)) },
                 onBack = { navController.popBackStack() }
+            )
+        }
+
+        // Screen 12 - Notifications
+        composable(NavRoutes.Notifications.route) {
+            NotificationsScreen(
+                onInvoiceClick = { invoiceId ->
+                    navController.navigate(NavRoutes.InvoiceDetails.createRoute(invoiceId))
+                }
             )
         }
     }

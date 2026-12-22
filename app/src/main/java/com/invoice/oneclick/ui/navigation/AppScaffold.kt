@@ -1,5 +1,9 @@
 package com.invoice.oneclick.ui.navigation
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,7 +53,7 @@ import com.invoice.oneclick.ui.theme.PillShape
 import com.invoice.oneclick.ui.theme.PrimaryRed
 
 /**
- * Main App Scaffold with Crimson Red TopAppBar, custom frosted pill header action buttons ("New Invoice", "Add Client", "Add Item") with circular plus icon.
+ * Main App Scaffold with Crimson Red TopAppBar, working Notification bell icon with runtime permission handling, header pill action buttons, and zero bottom FABs.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,8 +69,14 @@ fun AppScaffold(
     val isTopLevelDestination = topLevelDestinations.any { it.route == currentRoute }
     var showAddItemSheet by remember { mutableStateOf(false) }
 
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        navController.navigate(NavRoutes.Notifications.route)
+    }
+
     val screenTitle = when {
-        currentRoute.startsWith("invoices") -> stringResource(R.string.app_name)
+        currentRoute.startsWith("invoices") -> stringResource(R.string.title_invoices)
         currentRoute.startsWith("clients") -> stringResource(R.string.title_clients)
         currentRoute.startsWith("items") -> stringResource(R.string.title_items)
         currentRoute.startsWith("settings") -> stringResource(R.string.title_settings)
@@ -75,6 +86,7 @@ fun AppScaffold(
         currentRoute.startsWith("template_picker") -> stringResource(R.string.title_template_picker)
         currentRoute.startsWith("pdf_preview") -> stringResource(R.string.title_pdf_preview)
         currentRoute.startsWith("invoice_details") -> stringResource(R.string.title_invoice_details)
+        currentRoute.startsWith("notifications") -> "Notifications"
         else -> stringResource(R.string.app_name)
     }
 
@@ -86,10 +98,7 @@ fun AppScaffold(
                 title = {
                     Text(
                         text = screenTitle,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        color = Color.White
                     )
                 },
                 navigationIcon = {
@@ -105,6 +114,20 @@ fun AppScaffold(
                 },
                 actions = {
                     if (currentRoute == NavRoutes.Invoices.route) {
+                        IconButton(onClick = {
+                            if (Build.VERSION.SDK_INT >= 33) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                navController.navigate(NavRoutes.Notifications.route)
+                            }
+                        }) {
+                            Icon(
+                                imageVector = Icons.Default.Notifications,
+                                contentDescription = "Notifications",
+                                tint = Color.White
+                            )
+                        }
+
                         HeaderPillButton(
                             label = "New Invoice",
                             onClick = { navController.navigate(NavRoutes.NewInvoice.createRoute()) }

@@ -16,6 +16,9 @@ interface InvoiceDao {
     @Query("SELECT * FROM invoices ORDER BY createdAt DESC")
     fun getAllInvoices(): Flow<List<InvoiceEntity>>
 
+    @Query("SELECT * FROM invoices ORDER BY createdAt DESC")
+    suspend fun getAllInvoicesDirect(): List<InvoiceEntity>
+
     @Query("SELECT * FROM invoices WHERE id = :id LIMIT 1")
     suspend fun getInvoiceById(id: Long): InvoiceEntity?
 
