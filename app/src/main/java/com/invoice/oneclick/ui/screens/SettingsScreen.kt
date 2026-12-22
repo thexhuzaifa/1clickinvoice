@@ -235,7 +235,9 @@ fun SettingsScreen(
                     onDismissRequest = { activeDialog = null },
                     title = { Text("Select Currency", fontWeight = FontWeight.Bold) },
                     text = {
-                        Column {
+                        Column(
+                            modifier = Modifier.verticalScroll(rememberScrollState())
+                        ) {
                             currencies.forEach { cur ->
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
