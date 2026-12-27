@@ -1,5 +1,12 @@
 package com.invoice.oneclick.ui.navigation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import com.invoice.oneclick.ui.theme.PrimaryRed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -220,6 +227,9 @@ fun AppNavGraph(
             arguments = listOf(navArgument("invoiceId") { nullable = true; type = NavType.StringType })
         ) { backStackEntry ->
             val invoiceId = backStackEntry.arguments?.getString("invoiceId")
+            // When editing, wait for the saved invoice before showing the form, so the form starts
+            // filled in (its fields are only initialised once).
+            var editLoaded by remember(invoiceId) { mutableStateOf(invoiceId == null) }
             val existing by produceState<Pair<Invoice, List<InvoiceLineItem>>?>(initialValue = null, invoiceId) {
                 if (invoiceId != null) {
                     val id = invoiceId.toLongOrNull() ?: 0L
@@ -229,6 +239,13 @@ fun AppNavGraph(
                         value = inv to items
                     }
                 }
+                editLoaded = true
+            }
+            if (!editLoaded) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = PrimaryRed)
+                }
+                return@composable
             }
             val profile = businessProfile ?: BusinessProfile()
             val suggestedNumber = remember(invoicesList) {

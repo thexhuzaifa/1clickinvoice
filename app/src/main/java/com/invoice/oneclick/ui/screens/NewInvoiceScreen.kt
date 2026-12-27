@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,6 +53,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,21 +99,23 @@ fun NewInvoiceScreen(
     val currencySymbol = remember(currencyCode) { CurrencyFormatter.extractSymbol(currencyCode) }
     fun money(value: Double) = CurrencyFormatter.format(value, currencyCode)
 
-    var invoiceNo by remember { mutableStateOf(existingInvoice?.number ?: suggestedInvoiceNumber) }
+    var invoiceNo by rememberSaveable { mutableStateOf(existingInvoice?.number ?: suggestedInvoiceNumber) }
 
     // Date states
     val initialIssueMillis = existingInvoice?.issueDate ?: System.currentTimeMillis()
     val todayFormatted = remember { InvoiceDates.format(System.currentTimeMillis()) }
-    var issueDate by remember { mutableStateOf(InvoiceDates.format(initialIssueMillis)) }
-    var showIssueDatePicker by remember { mutableStateOf(false) }
+    var issueDate by rememberSaveable { mutableStateOf(InvoiceDates.format(initialIssueMillis)) }
+    var showIssueDatePicker by rememberSaveable { mutableStateOf(false) }
 
-    var selectedDueOption by remember {
+    var selectedDueOption by rememberSaveable {
         mutableStateOf(if (existingInvoice != null) InvoiceDates.dueOptionFor(existingInvoice.issueDate, existingInvoice.dueDate) else "7 days")
     } // "Today", "7 days", "Custom"
-    var customDueDate by remember { mutableStateOf(existingInvoice?.dueDate?.let { InvoiceDates.format(it) } ?: todayFormatted) }
-    var showDueDatePicker by remember { mutableStateOf(false) }
+    var customDueDate by rememberSaveable { mutableStateOf(existingInvoice?.dueDate?.let { InvoiceDates.format(it) } ?: todayFormatted) }
+    var showDueDatePicker by rememberSaveable { mutableStateOf(false) }
 
-    var selectedClients by remember {
+    // Saved with rememberSaveable (custom savers below) so rotation or the app being closed in the
+    // background doesn't wipe a half-written invoice.
+    var selectedClients by rememberSaveable(stateSaver = ClientListSaver) {
         mutableStateOf(
             if (existingInvoice == null) emptyList() else {
                 val names = existingInvoice.clientNames.split(",").map { it.trim() }.filter { it.isNotEmpty() }
@@ -119,18 +124,18 @@ fun NewInvoiceScreen(
             }
         )
     }
-    var showClientPicker by remember { mutableStateOf(false) }
-    var showAddClientSheet by remember { mutableStateOf(false) }
+    var showClientPicker by rememberSaveable { mutableStateOf(false) }
+    var showAddClientSheet by rememberSaveable { mutableStateOf(false) }
 
-    var lineItems by remember {
+    var lineItems by rememberSaveable(stateSaver = LineItemListSaver) {
         mutableStateOf(existingLineItems.mapIndexed { i, item -> item.copy(id = System.currentTimeMillis() + i) })
     }
-    var showItemPicker by remember { mutableStateOf(false) }
-    var showAddItemSheet by remember { mutableStateOf(false) }
+    var showItemPicker by rememberSaveable { mutableStateOf(false) }
+    var showAddItemSheet by rememberSaveable { mutableStateOf(false) }
 
-    var discountPercent by remember { mutableDoubleStateOf(existingInvoice?.discountPercent ?: 0.0) }
-    var taxPercent by remember { mutableDoubleStateOf(existingInvoice?.taxPercent ?: defaultTaxPercent) }
-    var notes by remember { mutableStateOf(existingInvoice?.notes ?: defaultNotes) }
+    var discountPercent by rememberSaveable { mutableDoubleStateOf(existingInvoice?.discountPercent ?: 0.0) }
+    var taxPercent by rememberSaveable { mutableDoubleStateOf(existingInvoice?.taxPercent ?: defaultTaxPercent) }
+    var notes by rememberSaveable { mutableStateOf(existingInvoice?.notes ?: defaultNotes) }
 
     val calculateTotals = remember { CalculateInvoiceTotalsUseCase() }
     val calculation = calculateTotals(lineItems, discountPercent, taxPercent)
@@ -557,7 +562,7 @@ fun NewInvoiceScreen(
                         onClick = {
                             onSaveDraft(buildInvoice("DRAFT"), lineItems)
                         },
-                        modifier = Modifier.height(44.dp),
+                        modifier = Modifier.heightIn(min = 44.dp),
                         shape = PillShape
                     ) {
                         Text("Draft", color = PrimaryRed, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -567,7 +572,7 @@ fun NewInvoiceScreen(
                         onClick = {
                             onSaveAndProceed(buildInvoice("UNPAID"), lineItems)
                         },
-                        modifier = Modifier.height(44.dp),
+                        modifier = Modifier.heightIn(min = 44.dp),
                         shape = PillShape,
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryRed)
                     ) {
@@ -716,7 +721,7 @@ fun ClientPickerSheet(
     onAddNewClient: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     var tempSelected by remember { mutableStateOf(initiallySelected.toSet()) }
     val filtered = clients.filter { it.name.contains(searchQuery, ignoreCase = true) || it.phone.contains(searchQuery) }
 
@@ -827,7 +832,7 @@ fun ClientPickerSheet(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp),
+                    .heightIn(min = 50.dp),
                 shape = PillShape,
                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryRed)
             ) {
@@ -846,7 +851,7 @@ fun ItemPickerSheet(
     onDismiss: () -> Unit,
     currencyCode: String = "$"
 ) {
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     var tempSelected by remember { mutableStateOf(setOf<Item>()) }
     val filtered = items.filter { it.name.contains(searchQuery, ignoreCase = true) }
 
@@ -961,7 +966,7 @@ fun ItemPickerSheet(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp),
+                    .heightIn(min = 50.dp),
                 shape = PillShape,
                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryRed)
             ) {
@@ -1005,3 +1010,35 @@ fun DecimalTextField(
         shape = shape
     )
 }
+
+/** Saves the invoice's line items as plain values so they survive rotation and process death. */
+private val LineItemListSaver = listSaver<List<InvoiceLineItem>, Any>(
+    save = { items -> items.flatMap { listOf(it.id, it.invoiceId, it.name, it.unitPrice, it.qty) } },
+    restore = { values ->
+        values.chunked(5).map {
+            InvoiceLineItem(
+                id = it[0] as Long,
+                invoiceId = it[1] as Long,
+                name = it[2] as String,
+                unitPrice = it[3] as Double,
+                qty = it[4] as Int
+            )
+        }
+    }
+)
+
+/** Saves the selected clients as plain values. */
+private val ClientListSaver = listSaver<List<Client>, Any>(
+    save = { clients -> clients.flatMap { listOf(it.id, it.name, it.phone, it.email, it.address) } },
+    restore = { values ->
+        values.chunked(5).map {
+            Client(
+                id = it[0] as Long,
+                name = it[1] as String,
+                phone = it[2] as String,
+                email = it[3] as String,
+                address = it[4] as String
+            )
+        }
+    }
+)

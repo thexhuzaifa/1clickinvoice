@@ -120,7 +120,7 @@ fun InvoiceDetailsScreen(
 
     val clientDisplayName = when {
         currentInvoice?.clientNames?.isNotBlank() == true -> currentInvoice.clientNames
-        client != null -> client!!.name
+        client != null -> client?.name ?: "No client assigned"
         else -> "No client assigned"
     }
 
@@ -229,7 +229,7 @@ fun InvoiceDetailsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(text = clientDisplayName, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.Black)
                         if (client?.phone?.isNotEmpty() == true) {
-                            Text(text = client!!.phone, fontSize = 13.sp, color = Color.Gray)
+                            Text(text = client?.phone.orEmpty(), fontSize = 13.sp, color = Color.Gray)
                         }
                     }
                 }

@@ -4,9 +4,9 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -42,7 +42,11 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // White status bar icons over the red top bar, in light and dark phone themes.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        )
         // Cold start from a notification. Skipped after rotation so the same link isn't opened twice.
         if (savedInstanceState == null) {
             pendingDeepLink.value = NotificationDeepLink.from(intent)
@@ -51,11 +55,9 @@ class MainActivity : ComponentActivity() {
             val userPreferences = remember { UserPreferences(applicationContext) }
             val db = remember { AppDatabase.getDatabase(applicationContext) }
             val themeMode by userPreferences.themeMode.collectAsState(initial = "SYSTEM")
-            val isDark = when (themeMode) {
-                "LIGHT" -> false
-                "DARK" -> true
-                else -> isSystemInDarkTheme()
-            }
+            // Most screens are designed with light cards and dark text, so the phone's dark mode would
+            // leave light text on white cards. Stay light unless dark mode is chosen in the app.
+            val isDark = themeMode == "DARK"
 
             // Both values start as null (unknown) so the first frame never shows the setup screen by mistake.
             var isProfileExists by remember { mutableStateOf<Boolean?>(null) }

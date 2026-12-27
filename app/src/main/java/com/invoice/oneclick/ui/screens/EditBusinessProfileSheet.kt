@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -25,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,11 +52,11 @@ fun EditBusinessProfileSheet(
     onDismiss: () -> Unit,
     onSaveProfile: (BusinessProfile) -> Unit
 ) {
-    var businessName by remember { mutableStateOf(initialProfile.name) }
-    var phone by remember { mutableStateOf(initialProfile.phone) }
-    var email by remember { mutableStateOf(initialProfile.email) }
-    var address by remember { mutableStateOf(initialProfile.address) }
-    var defaultTax by remember { mutableStateOf(initialProfile.defaultTaxPercent.toString()) }
+    var businessName by rememberSaveable { mutableStateOf(initialProfile.name) }
+    var phone by rememberSaveable { mutableStateOf(initialProfile.phone) }
+    var email by rememberSaveable { mutableStateOf(initialProfile.email) }
+    var address by rememberSaveable { mutableStateOf(initialProfile.address) }
+    var defaultTax by rememberSaveable { mutableStateOf(initialProfile.defaultTaxPercent.toString()) }
 
     val content: @Composable () -> Unit = {
         Column(
@@ -147,7 +149,7 @@ fun EditBusinessProfileSheet(
                     onClick = onDismiss,
                     modifier = Modifier
                         .weight(1f)
-                        .height(50.dp),
+                        .heightIn(min = 50.dp),
                     shape = PillShape
                 ) {
                     Text("Cancel", color = PrimaryRed, fontWeight = FontWeight.Bold)
@@ -169,7 +171,7 @@ fun EditBusinessProfileSheet(
                     enabled = businessName.isNotBlank(),
                     modifier = Modifier
                         .weight(1f)
-                        .height(50.dp),
+                        .heightIn(min = 50.dp),
                     shape = PillShape,
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryRed)
                 ) {

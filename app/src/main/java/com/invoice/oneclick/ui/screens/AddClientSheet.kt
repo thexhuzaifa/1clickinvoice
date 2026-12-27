@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -28,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,10 +57,10 @@ fun AddClientSheet(
     onSaveClient: (name: String, phone: String, email: String, address: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var name by remember { mutableStateOf(initialName) }
-    var phone by remember { mutableStateOf(initialPhone) }
-    var email by remember { mutableStateOf(initialEmail) }
-    var address by remember { mutableStateOf(initialAddress) }
+    var name by rememberSaveable { mutableStateOf(initialName) }
+    var phone by rememberSaveable { mutableStateOf(initialPhone) }
+    var email by rememberSaveable { mutableStateOf(initialEmail) }
+    var address by rememberSaveable { mutableStateOf(initialAddress) }
 
     val content: @Composable () -> Unit = {
         Column(
@@ -147,7 +149,7 @@ fun AddClientSheet(
                     onClick = onDismiss,
                     modifier = Modifier
                         .weight(1f)
-                        .height(50.dp),
+                        .heightIn(min = 50.dp),
                     shape = PillShape
                 ) {
                     Text("Cancel", color = PrimaryRed, fontWeight = FontWeight.Bold)
@@ -162,7 +164,7 @@ fun AddClientSheet(
                     enabled = name.isNotBlank(),
                     modifier = Modifier
                         .weight(1f)
-                        .height(50.dp),
+                        .heightIn(min = 50.dp),
                     shape = PillShape,
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryRed)
                 ) {

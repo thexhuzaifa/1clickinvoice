@@ -84,16 +84,23 @@ private val PolicySections = listOf(
             "consent through Google's User Messaging Platform before showing personalised ads."
     ),
     PolicySection(
-        "6. Children",
+        "6. Crash reports (Firebase Crashlytics)",
+        "If the app crashes, Firebase Crashlytics (by Google) sends a crash report so we can fix the " +
+            "problem. A report contains technical details such as the error, the app version, the device " +
+            "model, the Android version and a random installation ID. It does not contain your invoices, " +
+            "clients or business details."
+    ),
+    PolicySection(
+        "7. Children",
         "The app is made for business owners and freelancers and is not directed at children under 13."
     ),
     PolicySection(
-        "7. Changes to this policy",
+        "8. Changes to this policy",
         "We may update this policy from time to time. The latest version is always available on the web " +
             "using the button below."
     ),
     PolicySection(
-        "8. Contact us",
+        "9. Contact us",
         "If you have questions or suggestions about this policy, email deenmuhammad44455@gmail.com."
     )
 )

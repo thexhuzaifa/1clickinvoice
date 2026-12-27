@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -25,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,9 +52,9 @@ fun AddItemSheet(
     onSaveItem: (name: String, price: Double, unit: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var name by remember { mutableStateOf(initialName) }
-    var price by remember { mutableStateOf(initialPrice) }
-    var unit by remember { mutableStateOf(initialUnit) }
+    var name by rememberSaveable { mutableStateOf(initialName) }
+    var price by rememberSaveable { mutableStateOf(initialPrice) }
+    var unit by rememberSaveable { mutableStateOf(initialUnit) }
 
     val content: @Composable () -> Unit = {
         Column(
@@ -126,7 +128,7 @@ fun AddItemSheet(
                     onClick = onDismiss,
                     modifier = Modifier
                         .weight(1f)
-                        .height(50.dp),
+                        .heightIn(min = 50.dp),
                     shape = PillShape
                 ) {
                     Text("Cancel", color = PrimaryRed, fontWeight = FontWeight.Bold)
@@ -142,7 +144,7 @@ fun AddItemSheet(
                     enabled = name.isNotBlank(),
                     modifier = Modifier
                         .weight(1f)
-                        .height(50.dp),
+                        .heightIn(min = 50.dp),
                     shape = PillShape,
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryRed)
                 ) {
