@@ -76,6 +76,7 @@ import com.invoice.oneclick.domain.model.Invoice
 import com.invoice.oneclick.ui.theme.PrimaryRed
 import com.invoice.oneclick.ui.theme.PillShape
 import com.invoice.oneclick.ui.theme.ScreenBackgroundLight
+import com.invoice.oneclick.util.AppAnalytics
 import com.invoice.oneclick.util.PdfGenerator
 
 /**
@@ -155,7 +156,10 @@ fun PdfPreviewScreen(
                 false
             }
             Toast.makeText(context, if (ok) "Invoice PDF saved" else "Could not save the PDF", Toast.LENGTH_SHORT).show()
-            if (ok) onSavePdf()
+            if (ok) {
+                AppAnalytics.pdfAction("save_file", currentInvoice?.templateId?.ifEmpty { "modern" } ?: "modern")
+                onSavePdf()
+            }
         }
     }
 
@@ -257,6 +261,7 @@ fun PdfPreviewScreen(
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
                             context.startActivity(Intent.createChooser(intent, "Share Invoice PDF"))
+                            AppAnalytics.pdfAction("share_sheet", currentInvoice?.templateId?.ifEmpty { "modern" } ?: "modern")
                             onSharePdf()
                         },
                         modifier = Modifier
@@ -288,6 +293,7 @@ fun PdfPreviewScreen(
                                 Toast.makeText(context, "Printing is not available on this device", Toast.LENGTH_SHORT).show()
                             } else {
                                 printManager.print(file.nameWithoutExtension, PdfFilePrintAdapter(file), PrintAttributes.Builder().build())
+                                AppAnalytics.pdfAction("print", currentInvoice?.templateId?.ifEmpty { "modern" } ?: "modern")
                                 onPrintPdf()
                             }
                         },

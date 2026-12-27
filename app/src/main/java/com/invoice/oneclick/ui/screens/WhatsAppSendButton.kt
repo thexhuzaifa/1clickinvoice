@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.invoice.oneclick.ui.theme.PillShape
 import com.invoice.oneclick.ui.theme.PrimaryRed
+import com.invoice.oneclick.util.AppAnalytics
 import com.invoice.oneclick.util.InvoicePdf
 import com.invoice.oneclick.util.InvoicePdfBuilder
 import com.invoice.oneclick.util.WhatsAppShare
@@ -55,6 +56,14 @@ fun WhatsAppSendButton(
 
     fun send(pdf: InvoicePdf, packageName: String?) {
         val message = WhatsAppShare.message(pdf.invoice, pdf.client?.name ?: pdf.invoice.clientNames, pdf.business)
+        AppAnalytics.whatsAppShare(
+            app = when (packageName) {
+                null -> "share_sheet"
+                WhatsAppShare.WHATSAPP_BUSINESS -> "whatsapp_business"
+                else -> "whatsapp"
+            },
+            openedChat = packageName != null && WhatsAppShare.internationalNumber(pdf.client?.phone, pdf.business.phone) != null
+        )
         if (packageName == null) {
             Toast.makeText(context, "WhatsApp isn't installed, choose another app", Toast.LENGTH_SHORT).show()
             WhatsAppShare.shareWithChooser(context, pdf.file, message)

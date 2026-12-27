@@ -67,7 +67,7 @@ private val PolicySections = listOf(
             "choose. The app cannot see your other photos.\n" +
             "• Notifications: used only to remind you about unpaid and overdue invoices. You can turn them " +
             "off at any time in your phone's settings.\n" +
-            "• Internet: used to show ads and to get currency exchange rates."
+            "• Internet: used to show ads, to get currency exchange rates and to send crash reports and usage statistics."
     ),
     PolicySection(
         "4. Currency exchange rates",
@@ -84,11 +84,16 @@ private val PolicySections = listOf(
             "consent through Google's User Messaging Platform before showing personalised ads."
     ),
     PolicySection(
-        "6. Crash reports (Firebase Crashlytics)",
-        "If the app crashes, Firebase Crashlytics (by Google) sends a crash report so we can fix the " +
-            "problem. A report contains technical details such as the error, the app version, the device " +
-            "model, the Android version and a random installation ID. It does not contain your invoices, " +
-            "clients or business details."
+        "6. Crash reports and app usage (Firebase Crashlytics and Analytics)",
+        "The app uses two Google Firebase services to find problems and improve the app:\n" +
+            "• Firebase Crashlytics: if the app crashes, it sends a crash report with technical details " +
+            "such as the error, the app version, the device model, the Android version and a random " +
+            "installation ID.\n" +
+            "• Firebase Analytics: it records how the app is used, for example which screens are opened and " +
+            "when an invoice is created, shared or marked as paid, together with device and app information " +
+            "and an app instance ID. Google may also collect the advertising ID.\n" +
+            "None of this includes your invoices, client names, phone numbers, amounts or business details. " +
+            "This data is processed by Google under Google's privacy policy (policies.google.com/privacy)."
     ),
     PolicySection(
         "7. Children",

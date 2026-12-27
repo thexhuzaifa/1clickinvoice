@@ -64,6 +64,7 @@ import com.invoice.oneclick.ui.theme.PaidGreenText
 import com.invoice.oneclick.ui.theme.PillShape
 import com.invoice.oneclick.ui.theme.PrimaryRed
 import com.invoice.oneclick.ui.theme.ScreenBackgroundLight
+import com.invoice.oneclick.util.AppAnalytics
 import com.invoice.oneclick.util.CurrencyFormatter
 import com.invoice.oneclick.util.InvoiceStatus
 import com.invoice.oneclick.util.toStyle
@@ -383,6 +384,7 @@ fun InvoiceDetailsScreen(
                 showPaymentDialog = false
                 scope.launch {
                     invoiceRepo.addPayment(Payment(invoiceId = currentInvoice.id, amount = amount, note = note))
+                    AppAnalytics.paymentRecorded(if (amount >= balanceDue - 0.005) "full" else "partial")
                 }
             }
         )

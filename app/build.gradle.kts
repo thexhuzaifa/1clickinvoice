@@ -6,7 +6,7 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-// Firebase Crashlytics turns on only when app/google-services.json is present,
+// Firebase Crashlytics and Analytics turn on only when app/google-services.json is present,
 // so the project still builds without it.
 val hasFirebaseConfig = file("google-services.json").exists()
 if (hasFirebaseConfig) {
@@ -29,8 +29,8 @@ android {
         applicationId = "com.invoice.oneclick"
         minSdk = 24
         targetSdk = 37
-        versionCode = 8
-        versionName = "1.7"
+        versionCode = 9
+        versionName = "1.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -89,6 +89,7 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.crashlytics)
+    implementation(libs.firebase.analytics)
 
     testImplementation(libs.junit)
     testImplementation("org.json:json:20250517")

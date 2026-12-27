@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import com.invoice.oneclick.ui.theme.PrimaryRed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -16,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -43,6 +45,7 @@ import com.invoice.oneclick.ui.screens.PdfPreviewScreen
 import com.invoice.oneclick.ui.screens.PrivacyPolicyScreen
 import com.invoice.oneclick.ui.screens.SettingsScreen
 import com.invoice.oneclick.ui.screens.TemplatePickerScreen
+import com.invoice.oneclick.util.AppAnalytics
 import com.invoice.oneclick.util.CurrencyConverter
 import com.invoice.oneclick.util.CurrencyFormatter
 import com.invoice.oneclick.util.InvoiceTemplates
@@ -97,6 +100,7 @@ fun AppNavGraph(
                             logoUri = logoUri
                         )
                         businessProfileRepository.saveBusinessProfile(profile)
+                        AppAnalytics.setupCompleted(hasLogo = logoUri != null, currencyCode = CurrencyConverter.extractCode(profile.currencyCode))
                     }
                 },
                 onSetupComplete = {
@@ -126,6 +130,7 @@ fun AppNavGraph(
                     scope.launch {
                         val id = invoiceId.toLongOrNull() ?: 0L
                         invoiceRepository.markAsPaid(id)
+                        AppAnalytics.paymentRecorded("mark_as_paid")
                     }
                 },
                 onDeleteInvoice = { invoiceId ->
@@ -199,6 +204,11 @@ fun AppNavGraph(
                             CurrencyConverter.convertAllAmounts(db, rate, CurrencyConverter.extractCode(newCurrency))
                         }
                         businessProfileRepository.saveBusinessProfile(saved.copy(currencyCode = newCurrency))
+                        AppAnalytics.currencyChanged(
+                            from = CurrencyConverter.extractCode(saved.currencyCode),
+                            to = CurrencyConverter.extractCode(newCurrency),
+                            converted = rate != null
+                        )
                     }
                 },
                 onOpenPrivacyPolicy = {
@@ -298,6 +308,7 @@ fun AppNavGraph(
                 onSaveDraft = { invoice, items ->
                     scope.launch {
                         persist(invoice.copy(status = "DRAFT"), items)
+                        AppAnalytics.invoiceSaved(isNew = existing == null, isDraft = true, itemCount = items.size)
                         navController.popBackStack()
                     }
                 },
@@ -305,6 +316,7 @@ fun AppNavGraph(
                     scope.launch {
                         // persist() works out paid / partly paid / unpaid from the recorded payments.
                         val id = persist(invoice.copy(status = "UNPAID"), items)
+                        AppAnalytics.invoiceSaved(isNew = existing == null, isDraft = false, itemCount = items.size)
                         navController.navigate(NavRoutes.TemplatePicker.createRoute(id.toString())) {
                             popUpTo(NavRoutes.NewInvoice.route) { inclusive = true }
                         }
@@ -385,6 +397,15 @@ fun AppNavGraph(
                 }
             )
         }
+    }
+
+    // Screen views for Firebase Analytics (route names only, no ids).
+    DisposableEffect(navController) {
+        val listener = NavController.OnDestinationChangedListener { _, destination, _ ->
+            destination.route?.let { AppAnalytics.screenView(it) }
+        }
+        navController.addOnDestinationChangedListener(listener)
+        onDispose { navController.removeOnDestinationChangedListener(listener) }
     }
 
     // Opens the screen a tapped notification points to. Kept here, after NavHost, so the graph is already set.
