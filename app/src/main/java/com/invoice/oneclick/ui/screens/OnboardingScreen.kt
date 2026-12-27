@@ -14,21 +14,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -57,10 +58,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -75,6 +78,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -106,13 +110,17 @@ private val CurrencyOptions = listOf(
     "ر.س — SAR (Saudi Riyal)"
 )
 
+/** How far the form card rides up over the red header on phones. */
+private val CardOverlap = 56.dp
+
 /**
  * Screen 1 - Set up your business.
  *
- * Responsive layout:
- * - Phones (portrait): red welcome header with the form card overlapping it, one column.
- * - Wide screens (tablets, phones in landscape): welcome panel on the left, form card on the right.
- * - The form is capped at a readable width, scrolls, and stays above the keyboard.
+ * The screen has no top bar and draws under the status and navigation bars itself:
+ * - The red header runs under the status bar.
+ * - The form scrolls, and the "Get started" button is pinned at the bottom, always above the
+ *   phone's navigation bar and above the keyboard when it is open.
+ * - Wide screens (tablets, phones in landscape) put the welcome panel on the left and the form on the right.
  *
  * When the user taps "Get started" the profile is saved first ([onFinishOnboarding]), then on
  * Android 13+ the notification permission is requested, and only after the user answers
@@ -184,10 +192,16 @@ fun OnboardingScreen(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                 )
             },
-            canSubmit = canSubmit,
-            isSubmitting = isSubmitting,
-            onSubmit = submit,
+            onDone = submit,
             modifier = formModifier
+        )
+    }
+
+    val bottomBar: @Composable () -> Unit = {
+        GetStartedBar(
+            enabled = canSubmit,
+            isSubmitting = isSubmitting,
+            onClick = submit
         )
     }
 
@@ -195,10 +209,6 @@ fun OnboardingScreen(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            // Keeps the focused field and the button above the keyboard (edge-to-edge windows don't resize).
-            .windowInsetsPadding(
-                WindowInsets.ime.exclude(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom)
-            )
     ) {
         val isWide = (maxWidth >= 600.dp && maxWidth > maxHeight * 1.1f) || maxWidth >= 840.dp
 
@@ -209,47 +219,74 @@ fun OnboardingScreen(
                         .weight(0.9f)
                         .fillMaxSize()
                         .background(heroBrush())
+                        .statusBarsPadding()
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 32.dp, vertical = 32.dp),
                     centered = true
                 )
-                Box(
+                Column(
                     modifier = Modifier
                         .weight(1.1f)
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 24.dp, vertical = 24.dp),
-                    contentAlignment = Alignment.TopCenter
                 ) {
-                    form(Modifier.widthIn(max = 520.dp).fillMaxWidth())
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 24.dp, vertical = 24.dp),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        form(Modifier.widthIn(max = 520.dp).fillMaxWidth())
+                    }
+                    bottomBar()
                 }
             }
         } else {
-            val heroHeight: Dp = if (maxHeight < 560.dp) 120.dp else 168.dp
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                WelcomePanel(
+            val heroMinHeight: Dp = if (maxHeight < 560.dp) 120.dp else 176.dp
+            Column(modifier = Modifier.fillMaxSize()) {
+                Column(
                     modifier = Modifier
+                        .weight(1f)
                         .fillMaxWidth()
-                        .heightIn(min = heroHeight)
-                        .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-                        .background(heroBrush())
-                        .padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 72.dp),
-                    centered = false
-                )
-                form(
-                    Modifier
-                        .offset(y = (-56).dp)
-                        .padding(horizontal = 16.dp)
-                        .widthIn(max = 560.dp)
-                        .fillMaxWidth()
-                )
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    WelcomePanel(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = heroMinHeight)
+                            .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                            .background(heroBrush())
+                            .statusBarsPadding()
+                            .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = CardOverlap + 20.dp),
+                        centered = false
+                    )
+                    form(
+                        Modifier
+                            .overlapUp(CardOverlap)
+                            .padding(horizontal = 16.dp)
+                            .widthIn(max = 560.dp)
+                            .fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+                bottomBar()
             }
         }
+    }
+}
+
+/**
+ * Moves the content up by [amount] and takes that much less room, so it overlaps what is above it
+ * without leaving an empty gap below (as Modifier.offset would).
+ */
+private fun Modifier.overlapUp(amount: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val shift = amount.roundToPx().coerceAtMost(placeable.height)
+    layout(placeable.width, placeable.height - shift) {
+        placeable.place(0, -shift)
     }
 }
 
@@ -273,26 +310,14 @@ private fun WelcomePanel(modifier: Modifier, centered: Boolean) {
         verticalArrangement = if (centered) Arrangement.Center else Arrangement.Top
     ) {
         Text(
-            text = stringResource(R.string.setup_step_label),
-            color = Color.White.copy(alpha = 0.9f),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.sp,
-            modifier = Modifier
-                .clip(PillShape)
-                .background(Color.White.copy(alpha = 0.18f))
-                .padding(horizontal = 12.dp, vertical = 4.dp)
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
             text = stringResource(R.string.setup_welcome_title),
             color = Color.White,
-            fontSize = 24.sp,
-            lineHeight = 30.sp,
+            fontSize = 26.sp,
+            lineHeight = 32.sp,
             fontWeight = FontWeight.Bold,
             textAlign = if (centered) TextAlign.Center else TextAlign.Start
         )
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = stringResource(R.string.setup_welcome_subtitle),
             color = Color.White.copy(alpha = 0.9f),
@@ -300,22 +325,27 @@ private fun WelcomePanel(modifier: Modifier, centered: Boolean) {
             lineHeight = 20.sp,
             textAlign = if (centered) TextAlign.Center else TextAlign.Start
         )
-        if (centered) {
-            Spacer(modifier = Modifier.height(24.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.Lock,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.9f),
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.setup_offline_note),
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 13.sp
-                )
-            }
+        Spacer(modifier = Modifier.height(if (centered) 24.dp else 12.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .clip(PillShape)
+                .background(Color.White.copy(alpha = 0.16f))
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Lock,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(14.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = stringResource(R.string.setup_offline_note),
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
+            )
         }
     }
 }
@@ -334,9 +364,7 @@ private fun SetupFormCard(
     onDefaultTaxChange: (String) -> Unit,
     logoUri: String?,
     onPickLogo: () -> Unit,
-    canSubmit: Boolean,
-    isSubmitting: Boolean,
-    onSubmit: () -> Unit,
+    onDone: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
@@ -351,30 +379,34 @@ private fun SetupFormCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(horizontal = 20.dp, vertical = 20.dp)
         ) {
-            LogoPicker(logoUri = logoUri, onClick = onPickLogo)
+            // Logo: box on the left, what it is for on the right.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LogoPicker(logoUri = logoUri, onClick = onPickLogo)
+                Spacer(modifier = Modifier.width(16.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(if (logoUri == null) R.string.add_your_logo else R.string.change_logo),
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onPickLogo)
+                            .padding(vertical = 2.dp)
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.logo_optional_hint),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp
+                    )
+                }
+            }
 
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = stringResource(if (logoUri == null) R.string.add_your_logo else R.string.change_logo),
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                modifier = Modifier
-                    .clip(PillShape)
-                    .clickable(onClick = onPickLogo)
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
-            )
-            Text(
-                text = stringResource(R.string.logo_optional_hint),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 12.sp,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(20.dp))
+            FormSectionDivider()
 
             SectionLabel(stringResource(R.string.setup_section_business))
 
@@ -405,7 +437,7 @@ private fun SetupFormCard(
                 keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) })
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
+            FormSectionDivider()
 
             SectionLabel(stringResource(R.string.setup_section_invoice_defaults))
 
@@ -456,16 +488,42 @@ private fun SetupFormCard(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = {
                     focusManager.clearFocus()
-                    if (canSubmit) onSubmit()
+                    onDone()
                 })
             )
+        }
+    }
+}
 
-            Spacer(modifier = Modifier.height(24.dp))
-
+/**
+ * The "Get started" button, pinned to the bottom of the screen. Its padding is the larger of the
+ * navigation bar and the keyboard, so it always sits just above whichever is showing.
+ */
+@Composable
+private fun GetStartedBar(
+    enabled: Boolean,
+    isSubmitting: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 12.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(
+                    WindowInsets.navigationBars.union(WindowInsets.ime).only(WindowInsetsSides.Bottom)
+                )
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Button(
-                onClick = onSubmit,
-                enabled = canSubmit,
+                onClick = onClick,
+                enabled = enabled,
                 modifier = Modifier
+                    .widthIn(max = 520.dp)
                     .fillMaxWidth()
                     .heightIn(min = 52.dp),
                 shape = PillShape,
@@ -494,13 +552,11 @@ private fun SetupFormCard(
                     )
                 }
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = stringResource(R.string.can_change_later),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 13.sp,
+                fontSize = 12.sp,
                 textAlign = TextAlign.Center
             )
         }
@@ -509,13 +565,15 @@ private fun SetupFormCard(
 
 @Composable
 private fun LogoPicker(logoUri: String?, onClick: () -> Unit) {
+    val logoShape = RoundedCornerShape(18.dp)
     Box(contentAlignment = Alignment.BottomEnd) {
         Box(
             modifier = Modifier
-                .size(96.dp)
-                .clip(CircleShape)
+                .padding(end = 4.dp, bottom = 4.dp)
+                .size(80.dp)
+                .clip(logoShape)
                 .background(MaterialTheme.colorScheme.primaryContainer)
-                .border(2.dp, PrimaryRed.copy(alpha = 0.6f), CircleShape)
+                .border(2.dp, PrimaryRed.copy(alpha = 0.6f), logoShape)
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
@@ -531,13 +589,13 @@ private fun LogoPicker(logoUri: String?, onClick: () -> Unit) {
                     imageVector = Icons.Default.AddPhotoAlternate,
                     contentDescription = stringResource(R.string.add_your_logo),
                     tint = PrimaryRed,
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(30.dp)
                 )
             }
         }
         Box(
             modifier = Modifier
-                .size(30.dp)
+                .size(28.dp)
                 .clip(CircleShape)
                 .background(PrimaryRed)
                 .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape)
@@ -548,10 +606,18 @@ private fun LogoPicker(logoUri: String?, onClick: () -> Unit) {
                 imageVector = Icons.Default.CameraAlt,
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(15.dp)
+                modifier = Modifier.size(14.dp)
             )
         }
     }
+}
+
+@Composable
+private fun ColumnScope.FormSectionDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(vertical = 18.dp),
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+    )
 }
 
 @Composable
@@ -564,7 +630,7 @@ private fun SectionLabel(text: String) {
         letterSpacing = 0.8.sp,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, bottom = 8.dp)
+            .padding(start = 4.dp, bottom = 10.dp)
     )
 }
 
