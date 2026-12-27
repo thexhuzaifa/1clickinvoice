@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.invoice.oneclick.domain.model.Client
 import com.invoice.oneclick.domain.model.Invoice
+import com.invoice.oneclick.domain.model.Payment
 import com.invoice.oneclick.ui.theme.PrimaryRed
 import com.invoice.oneclick.ui.theme.ScreenBackgroundLight
 import com.invoice.oneclick.util.InvoiceStatus
@@ -64,7 +65,9 @@ data class InvoiceCardUiModel(
     val clientName: String,
     val formattedAmount: String,
     val dateText: String,
-    val status: InvoiceStatus
+    val status: InvoiceStatus,
+    /** "Paid Rs 5,000 · Due Rs 3,000" for partly paid invoices, otherwise null. */
+    val balanceText: String? = null
 )
 
 /**
@@ -77,6 +80,7 @@ fun InvoicesScreen(
     modifier: Modifier = Modifier,
     currencySymbol: String = "$",
     invoices: List<Invoice> = emptyList(),
+    payments: List<Payment> = emptyList(),
     clientsList: List<Client> = emptyList(),
     onInvoiceClick: (String) -> Unit = {},
     onNewInvoiceClick: () -> Unit = {},
@@ -87,9 +91,8 @@ fun InvoicesScreen(
     var selectedFilter by remember { mutableStateOf("All") }
     var searchQuery by remember { mutableStateOf("") }
 
-    val filters = listOf("All", "Draft", "Unpaid", "Paid", "Overdue")
+    val filters = listOf("All", "Draft", "Unpaid", "Partly paid", "Paid", "Overdue")
 
-    val paidInvoices = invoices.filter { it.getComputedStatus() == InvoiceStatus.PAID }
     val monthStart = remember {
         java.util.Calendar.getInstance().apply {
             set(java.util.Calendar.DAY_OF_MONTH, 1)
@@ -97,11 +100,13 @@ fun InvoicesScreen(
             set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
         }.timeInMillis
     }
-    val paidThisMonth = paidInvoices.filter { (it.paidAt ?: it.createdAt) >= monthStart }
-    val unpaidInvoices = invoices.filter { it.getComputedStatus() == InvoiceStatus.UNPAID || it.getComputedStatus() == InvoiceStatus.OVERDUE }
+    // Money received this month, counting partial payments too.
+    val paymentsThisMonth = payments.filter { it.paidAt >= monthStart }
+    val unpaidInvoices = invoices.filter { it.hasBalanceDue() }
 
-    val totalUnpaidAmount = CurrencyFormatter.formatNumber(unpaidInvoices.sumOf { it.grandTotal }, currencySymbol)
-    val totalPaidAmount = CurrencyFormatter.formatNumber(paidThisMonth.sumOf { it.grandTotal }, currencySymbol)
+    val totalUnpaidAmount = CurrencyFormatter.formatNumber(unpaidInvoices.sumOf { it.balanceDue }, currencySymbol)
+    val totalPaidAmount = CurrencyFormatter.formatNumber(paymentsThisMonth.sumOf { it.amount }, currencySymbol)
+    val paidInvoiceCount = paymentsThisMonth.map { it.invoiceId }.distinct().size
 
     val invoiceCardModels = invoices.map { inv ->
         val status = inv.getComputedStatus()
@@ -114,7 +119,11 @@ fun InvoicesScreen(
             formattedAmount = "$currencySymbol ${CurrencyFormatter.formatNumber(inv.grandTotal, currencySymbol)}",
             dateText = inv.dueDate?.let { "Due " + java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.US).format(it) }
                 ?: ("Created " + java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.US).format(inv.createdAt)),
-            status = status
+            status = status,
+            balanceText = if (inv.amountPaid > 0.0 && inv.balanceDue > 0.0) {
+                "Paid $currencySymbol ${CurrencyFormatter.formatNumber(inv.amountPaid, currencySymbol)} · " +
+                    "Due $currencySymbol ${CurrencyFormatter.formatNumber(inv.balanceDue, currencySymbol)}"
+            } else null
         )
     }
 
@@ -123,6 +132,7 @@ fun InvoicesScreen(
         val matchesFilter = when (selectedFilter) {
             "Draft" -> invoice.status == InvoiceStatus.DRAFT
             "Unpaid" -> invoice.status == InvoiceStatus.UNPAID
+            "Partly paid" -> invoice.status == InvoiceStatus.PARTIAL || (invoice.status == InvoiceStatus.OVERDUE && invoice.balanceText != null)
             "Paid" -> invoice.status == InvoiceStatus.PAID
             "Overdue" -> invoice.status == InvoiceStatus.OVERDUE
             else -> true
@@ -181,7 +191,7 @@ fun InvoicesScreen(
                         title = "Paid this month",
                         amount = "$currencySymbol $totalPaidAmount",
                         amountColor = Color(0xFF2E7D32),
-                        caption = invoiceCount(paidThisMonth.size),
+                        caption = invoiceCount(paidInvoiceCount),
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -423,6 +433,16 @@ fun InvoiceCard(
                         fontSize = 10.sp
                     )
                 }
+            }
+
+            invoice.balanceText?.let {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = it,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF1565C0)
+                )
             }
 
             if (invoice.dateText.isNotEmpty()) {

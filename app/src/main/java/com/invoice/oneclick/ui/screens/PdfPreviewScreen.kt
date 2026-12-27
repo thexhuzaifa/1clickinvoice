@@ -168,7 +168,7 @@ fun PdfPreviewScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
-                .padding(bottom = 90.dp),
+                .padding(bottom = 150.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -235,10 +235,13 @@ fun PdfPreviewScreen(
                 shadowElevation = 8.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
+              Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                currentInvoice?.let { inv ->
+                    WhatsAppSendButton(invoiceId = inv.id, enabled = pdfFile != null)
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -295,6 +298,7 @@ fun PdfPreviewScreen(
                         Icon(imageVector = Icons.Default.Print, contentDescription = "Print", tint = PrimaryRed, modifier = Modifier.size(24.dp))
                     }
                 }
+              }
             }
         }
     }

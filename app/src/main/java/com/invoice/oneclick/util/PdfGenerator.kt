@@ -494,6 +494,7 @@ internal class InvoiceRenderer(
         if (calc.discountAmount > 0) h += 18f
         if (calc.taxAmount > 0) h += 18f
         h += 56f // total row and spacing
+        if (invoice.amountPaid > 0.0) h += 42f // amount paid + balance due rows
         val p = paint(10.5f, dark)
         val width = right - left
         if (notesText().isNotBlank()) h += 24f + wrap(notesText(), p, width, 4).size * 14f
@@ -526,6 +527,16 @@ internal class InvoiceRenderer(
         }
         y += 26f
         drawTotalRow(c, labelX, y)
+        if (invoice.amountPaid > 0.0) {
+            // Partial or full payments: show what was paid and what is still owed.
+            val balance = (calc.grandTotal - invoice.amountPaid).coerceAtLeast(0.0)
+            y += 26f
+            c.text("Amount paid", labelX, y, label)
+            c.text("- " + money(invoice.amountPaid), amountX, y, value)
+            y += 18f
+            c.text("Balance due", labelX, y, paint(11.5f, dark, bold = true))
+            c.text(money(balance), amountX, y, paint(11.5f, if (balance > 0.005) accent else dark, bold = true, align = Paint.Align.RIGHT, face = numberFace))
+        }
         y += 30f
 
         val p = paint(10.5f, dark)

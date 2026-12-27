@@ -9,6 +9,8 @@ import androidx.room.Transaction
 import androidx.room.Update
 import com.invoice.oneclick.data.local.entity.InvoiceEntity
 import com.invoice.oneclick.data.local.entity.InvoiceLineItemEntity
+import com.invoice.oneclick.data.local.entity.PaymentEntity
+import com.invoice.oneclick.util.PaymentStatus
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -21,6 +23,9 @@ interface InvoiceDao {
 
     @Query("SELECT * FROM invoices WHERE id = :id LIMIT 1")
     suspend fun getInvoiceById(id: Long): InvoiceEntity?
+
+    @Query("SELECT * FROM invoices WHERE id = :id LIMIT 1")
+    fun observeInvoice(id: Long): Flow<InvoiceEntity?>
 
     @Query("SELECT * FROM invoice_line_items WHERE invoiceId = :invoiceId")
     fun getLineItemsForInvoice(invoiceId: Long): Flow<List<InvoiceLineItemEntity>>
@@ -66,4 +71,68 @@ interface InvoiceDao {
     /** Currency change: multiply every saved invoice total by the exchange rate. */
     @Query("UPDATE invoices SET grandTotal = ROUND(grandTotal * :rate, :decimals)")
     suspend fun convertInvoiceTotals(rate: Double, decimals: Int)
+
+    // ---------- Payments ----------
+
+    @Query("SELECT * FROM payments WHERE invoiceId = :invoiceId ORDER BY paidAt DESC, id DESC")
+    fun getPaymentsForInvoice(invoiceId: Long): Flow<List<PaymentEntity>>
+
+    @Query("SELECT * FROM payments ORDER BY paidAt DESC")
+    fun getAllPayments(): Flow<List<PaymentEntity>>
+
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM payments WHERE invoiceId = :invoiceId")
+    suspend fun sumPayments(invoiceId: Long): Double
+
+    @Query("SELECT MAX(paidAt) FROM payments WHERE invoiceId = :invoiceId")
+    suspend fun lastPaymentTime(invoiceId: Long): Long?
+
+    @Insert
+    suspend fun insertPayment(payment: PaymentEntity): Long
+
+    @Query("DELETE FROM payments WHERE id = :paymentId")
+    suspend fun deletePaymentById(paymentId: Long)
+
+    @Query("SELECT invoiceId FROM payments WHERE id = :paymentId")
+    suspend fun invoiceIdForPayment(paymentId: Long): Long?
+
+    /** Adds up the payments and sets amount paid, status and paid date to match. */
+    @Transaction
+    suspend fun refreshPaymentState(invoiceId: Long) {
+        val invoice = getInvoiceById(invoiceId) ?: return
+        val paid = sumPayments(invoiceId)
+        val status = PaymentStatus.statusFor(invoice.status, invoice.grandTotal, paid)
+        val paidAt = if (status == "PAID") lastPaymentTime(invoiceId) ?: invoice.paidAt else null
+        updateInvoice(invoice.copy(amountPaid = paid, status = status, paidAt = paidAt))
+    }
+
+    @Transaction
+    suspend fun addPayment(payment: PaymentEntity) {
+        insertPayment(payment)
+        refreshPaymentState(payment.invoiceId)
+    }
+
+    @Transaction
+    suspend fun deletePayment(paymentId: Long) {
+        val invoiceId = invoiceIdForPayment(paymentId) ?: return
+        deletePaymentById(paymentId)
+        refreshPaymentState(invoiceId)
+    }
+
+    /** "Mark as paid": records a payment for whatever is still owed. */
+    @Transaction
+    suspend fun markAsPaid(invoiceId: Long, note: String) {
+        val invoice = getInvoiceById(invoiceId) ?: return
+        val balance = invoice.grandTotal - sumPayments(invoiceId)
+        if (balance > 0.005) {
+            insertPayment(PaymentEntity(invoiceId = invoiceId, amount = balance, paidAt = System.currentTimeMillis(), note = note))
+        }
+        refreshPaymentState(invoiceId)
+    }
+
+    /** Currency change: multiply every recorded payment and paid amount by the exchange rate. */
+    @Query("UPDATE payments SET amount = ROUND(amount * :rate, :decimals)")
+    suspend fun convertPayments(rate: Double, decimals: Int)
+
+    @Query("UPDATE invoices SET amountPaid = ROUND(amountPaid * :rate, :decimals)")
+    suspend fun convertAmountsPaid(rate: Double, decimals: Int)
 }

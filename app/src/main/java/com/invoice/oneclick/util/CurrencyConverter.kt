@@ -17,8 +17,8 @@ import java.util.Locale
  *   fawazahmed0 currency API (via jsDelivr) as a backup source.
  * - The last good USD-based table is cached on the device, so a change of currency still works
  *   offline with the last known rate (the dialog shows how old it is).
- * - When the currency changes, [convertAllAmounts] converts item prices, invoice line prices and
- *   invoice totals in one database transaction.
+ * - When the currency changes, [convertAllAmounts] converts item prices, invoice line prices,
+ *   invoice totals and recorded payments in one database transaction.
  */
 object CurrencyConverter {
 
@@ -110,6 +110,8 @@ object CurrencyConverter {
             db.itemDao().convertPrices(rate, decimals)
             db.invoiceDao().convertLineItemPrices(rate, decimals)
             db.invoiceDao().convertInvoiceTotals(rate, decimals)
+            db.invoiceDao().convertPayments(rate, decimals)
+            db.invoiceDao().convertAmountsPaid(rate, decimals)
         }
     }
 

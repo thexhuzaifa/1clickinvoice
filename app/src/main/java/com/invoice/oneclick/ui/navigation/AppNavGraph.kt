@@ -69,6 +69,7 @@ fun AppNavGraph(
 
     val invoiceRepository = remember { InvoiceRepository(db.invoiceDao()) }
     val invoicesList by invoiceRepository.allInvoices.collectAsState(initial = emptyList())
+    val paymentsList by invoiceRepository.allPayments.collectAsState(initial = emptyList())
 
     NavHost(
         navController = navController,
@@ -106,6 +107,7 @@ fun AppNavGraph(
             InvoicesScreen(
                 currencySymbol = currencySymbol,
                 invoices = invoicesList,
+                payments = paymentsList,
                 clientsList = clientsList,
                 onInvoiceClick = { invoiceId ->
                     navController.navigate(NavRoutes.InvoiceDetails.createRoute(invoiceId))
@@ -116,7 +118,7 @@ fun AppNavGraph(
                 onMarkAsPaid = { invoiceId ->
                     scope.launch {
                         val id = invoiceId.toLongOrNull() ?: 0L
-                        invoiceRepository.updateInvoiceStatus(id, "PAID")
+                        invoiceRepository.markAsPaid(id)
                     }
                 },
                 onDeleteInvoice = { invoiceId ->
@@ -239,9 +241,18 @@ fun AppNavGraph(
                 val original = existing?.first
                 return if (original != null) {
                     invoiceRepository.updateInvoiceWithItems(
-                        invoice.copy(id = original.id, createdAt = original.createdAt, templateId = original.templateId, paidAt = original.paidAt),
+                        invoice.copy(
+                            id = original.id,
+                            createdAt = original.createdAt,
+                            templateId = original.templateId,
+                            paidAt = original.paidAt,
+                            // Payments stay with the invoice when it is edited.
+                            amountPaid = original.amountPaid
+                        ),
                         cleanItems
                     )
+                    // The total may have changed: re-check paid / partly paid / unpaid.
+                    invoiceRepository.refreshPaymentState(original.id)
                     original.id
                 } else {
                     invoiceRepository.insertInvoiceWithItems(invoice, cleanItems)
@@ -275,8 +286,8 @@ fun AppNavGraph(
                 },
                 onSaveAndProceed = { invoice, items ->
                     scope.launch {
-                        val keepPaid = existing?.first?.status.equals("PAID", ignoreCase = true)
-                        val id = persist(invoice.copy(status = if (keepPaid) "PAID" else "UNPAID"), items)
+                        // persist() works out paid / partly paid / unpaid from the recorded payments.
+                        val id = persist(invoice.copy(status = "UNPAID"), items)
                         navController.navigate(NavRoutes.TemplatePicker.createRoute(id.toString())) {
                             popUpTo(NavRoutes.NewInvoice.route) { inclusive = true }
                         }

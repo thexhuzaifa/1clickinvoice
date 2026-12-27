@@ -115,7 +115,7 @@ fun NotificationsScreen(
         db.businessProfileDao().getBusinessProfileDirect()?.currencyCode?.let { currencyRaw = it }
         val list = db.invoiceDao().getAllInvoicesDirect()
         invoices = list.map { it.toDomain() }.filter {
-            it.getComputedStatus() == InvoiceStatus.UNPAID || it.getComputedStatus() == InvoiceStatus.OVERDUE
+            it.hasBalanceDue()
         }
     }
 
@@ -203,7 +203,7 @@ fun NotificationsScreen(
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = if (isOverdue) "Payment is overdue!" else "Invoice is unpaid (${CurrencyFormatter.format(invoice.grandTotal, currencyRaw)})",
+                                        text = if (isOverdue) "Overdue, balance due ${CurrencyFormatter.format(invoice.balanceDue, currencyRaw)}" else if (invoice.amountPaid > 0.0) "Partly paid, balance due ${CurrencyFormatter.format(invoice.balanceDue, currencyRaw)}" else "Invoice is unpaid (${CurrencyFormatter.format(invoice.grandTotal, currencyRaw)})",
                                         fontSize = 13.sp,
                                         color = if (isOverdue) PrimaryRed else Color.Gray
                                     )

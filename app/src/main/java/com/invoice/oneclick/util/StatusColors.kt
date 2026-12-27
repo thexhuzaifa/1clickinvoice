@@ -13,6 +13,7 @@ import com.invoice.oneclick.ui.theme.UnpaidOrangeText
 enum class InvoiceStatus {
     OVERDUE,
     UNPAID,
+    PARTIAL,
     PAID,
     DRAFT
 }
@@ -26,6 +27,7 @@ data class StatusStyle(
 fun InvoiceStatus.toStyle(): StatusStyle = when (this) {
     InvoiceStatus.OVERDUE -> StatusStyle("OVERDUE", OverdueRedText, OverdueRedBg)
     InvoiceStatus.UNPAID -> StatusStyle("UNPAID", UnpaidOrangeText, UnpaidOrangeBg)
+    InvoiceStatus.PARTIAL -> StatusStyle("PARTLY PAID", Color(0xFF1565C0), Color(0xFFE3F2FD))
     InvoiceStatus.PAID -> StatusStyle("PAID", PaidGreenText, PaidGreenBg)
     InvoiceStatus.DRAFT -> StatusStyle("DRAFT", DraftGrayText, DraftGrayBg)
 }

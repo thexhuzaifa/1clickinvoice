@@ -1,5 +1,6 @@
 package com.invoice.oneclick.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.invoice.oneclick.domain.model.Invoice
@@ -19,7 +20,9 @@ data class InvoiceEntity(
     val grandTotal: Double,
     val templateId: String,
     val createdAt: Long,
-    val paidAt: Long?
+    val paidAt: Long?,
+    /** Sum of the payments recorded for this invoice (kept in step by InvoiceDao). */
+    @ColumnInfo(defaultValue = "0") val amountPaid: Double = 0.0
 ) {
     fun toDomain(): Invoice = Invoice(
         id = id,
@@ -35,7 +38,8 @@ data class InvoiceEntity(
         grandTotal = grandTotal,
         templateId = templateId,
         createdAt = createdAt,
-        paidAt = paidAt
+        paidAt = paidAt,
+        amountPaid = amountPaid
     )
 
     companion object {
@@ -53,7 +57,8 @@ data class InvoiceEntity(
             grandTotal = domain.grandTotal,
             templateId = domain.templateId,
             createdAt = domain.createdAt,
-            paidAt = domain.paidAt
+            paidAt = domain.paidAt,
+            amountPaid = domain.amountPaid
         )
     }
 }

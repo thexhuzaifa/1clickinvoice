@@ -114,12 +114,9 @@ class InvoiceNotificationWorker(
         private const val MAX_LINES = 5
         private const val BRAND_COLOR = 0xFFA00000.toInt()
 
-        /** Same rule as the Notifications screen: unpaid or overdue, never paid or draft. */
+        /** Same rule as the Notifications screen: money still owed (unpaid, partly paid, overdue), never paid or draft. */
         fun filterReminders(invoices: List<Invoice>, now: Long = System.currentTimeMillis()): List<Invoice> =
-            invoices.filter {
-                val status = it.getComputedStatus(now)
-                status == InvoiceStatus.UNPAID || status == InvoiceStatus.OVERDUE
-            }.sortedWith(
+            invoices.filter { it.hasBalanceDue(now) }.sortedWith(
                 // Overdue first, then the nearest due date.
                 compareBy<Invoice> { if (it.getComputedStatus(now) == InvoiceStatus.OVERDUE) 0 else 1 }
                     .thenBy { it.dueDate ?: Long.MAX_VALUE }
@@ -132,7 +129,11 @@ class InvoiceNotificationWorker(
                 val overdue = invoice.getComputedStatus(now) == InvoiceStatus.OVERDUE
                 val who = invoice.clientNames.takeIf { it.isNotBlank() }?.let { " for $it" } ?: ""
                 return ReminderContent(
-                    title = if (overdue) "Invoice $number is overdue" else "Invoice $number is unpaid",
+                    title = when {
+                        overdue -> "Invoice $number is overdue"
+                        invoice.amountPaid > 0.0 -> "Invoice $number is partly paid"
+                        else -> "Invoice $number is unpaid"
+                    },
                     text = "Tap to open the invoice$who.",
                     lines = emptyList(),
                     deepLink = NotificationDeepLink.InvoiceDetails(invoice.id)
@@ -141,13 +142,17 @@ class InvoiceNotificationWorker(
             val overdueCount = pending.count { it.getComputedStatus(now) == InvoiceStatus.OVERDUE }
             val title = "${pending.size} invoices need attention"
             val text = if (overdueCount > 0) {
-                "$overdueCount overdue, ${pending.size - overdueCount} unpaid. Tap to review."
+                "$overdueCount overdue, ${pending.size - overdueCount} still to be paid. Tap to review."
             } else {
-                "${pending.size} unpaid invoices. Tap to review."
+                "${pending.size} invoices still to be paid. Tap to review."
             }
             val lines = pending.take(MAX_LINES).map { invoice ->
                 val number = invoice.number.ifBlank { "#${invoice.id}" }
-                val label = if (invoice.getComputedStatus(now) == InvoiceStatus.OVERDUE) "Overdue" else "Unpaid"
+                val label = when {
+                    invoice.getComputedStatus(now) == InvoiceStatus.OVERDUE -> "Overdue"
+                    invoice.amountPaid > 0.0 -> "Partly paid"
+                    else -> "Unpaid"
+                }
                 val who = invoice.clientNames.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
                 "$number$who · $label"
             }
