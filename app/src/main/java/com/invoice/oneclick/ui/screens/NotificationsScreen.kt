@@ -1,5 +1,17 @@
 package com.invoice.oneclick.ui.screens
 
+import android.Manifest
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,10 +31,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,9 +48,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.invoice.oneclick.R
 import com.invoice.oneclick.data.local.AppDatabase
 import com.invoice.oneclick.domain.model.Invoice
 import com.invoice.oneclick.ui.theme.PrimaryRed
@@ -57,6 +78,36 @@ fun NotificationsScreen(
 
     var invoices by remember { mutableStateOf<List<Invoice>>(emptyList()) }
 
+    // Re-checked every time the screen comes back, e.g. after the user returns from system settings.
+    var notificationsEnabled by remember { mutableStateOf(areNotificationsOn(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        notificationsEnabled = areNotificationsOn(context)
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        notificationsEnabled = granted && areNotificationsOn(context)
+    }
+
+    val onTurnOn: () -> Unit = {
+        val activity = context.findActivity()
+        val prefs = context.getSharedPreferences(PERMISSION_PREFS, Context.MODE_PRIVATE)
+        val askedBefore = prefs.getBoolean(KEY_ASKED_FROM_LIST, false)
+        val canShowDialog = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED &&
+            (!askedBefore || (activity != null &&
+                ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)))
+        if (canShowDialog) {
+            prefs.edit().putBoolean(KEY_ASKED_FROM_LIST, true).apply()
+            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            // Android won't show the dialog again (or notifications were switched off in settings): open settings.
+            openAppNotificationSettings(context)
+        }
+    }
+
     LaunchedEffect(Unit) {
         val list = db.invoiceDao().getAllInvoicesDirect()
         invoices = list.map { it.toDomain() }.filter {
@@ -74,6 +125,10 @@ fun NotificationsScreen(
                 .fillMaxSize()
                 .padding(16.dp)
         ) {
+            if (!notificationsEnabled) {
+                NotificationsOffBanner(onTurnOn = onTurnOn)
+                Spacer(modifier = Modifier.height(12.dp))
+            }
             if (invoices.isEmpty()) {
                 Box(
                     modifier = Modifier
@@ -156,4 +211,79 @@ fun NotificationsScreen(
             }
         }
     }
+}
+
+@Composable
+private fun NotificationsOffBanner(onTurnOn: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Default.NotificationsOff,
+                contentDescription = null,
+                tint = Color(0xFFE65100),
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.notifications_off_title),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    color = Color(0xFF5D2E00)
+                )
+                Text(
+                    text = stringResource(R.string.notifications_off_body),
+                    fontSize = 13.sp,
+                    color = Color(0xFF6D4C41)
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            TextButton(onClick = onTurnOn) {
+                Text(
+                    text = stringResource(R.string.notifications_turn_on),
+                    color = PrimaryRed,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+private const val PERMISSION_PREFS = "notification_permission"
+private const val KEY_ASKED_FROM_LIST = "asked_from_list"
+
+private fun areNotificationsOn(context: Context): Boolean =
+    NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+private fun openAppNotificationSettings(context: Context) {
+    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    } else {
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+    }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        context.startActivity(intent)
+    } catch (e: ActivityNotFoundException) {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

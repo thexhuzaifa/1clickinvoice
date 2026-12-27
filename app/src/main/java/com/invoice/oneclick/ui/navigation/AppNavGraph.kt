@@ -1,6 +1,7 @@
 package com.invoice.oneclick.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -35,6 +36,8 @@ import com.invoice.oneclick.ui.screens.PdfPreviewScreen
 import com.invoice.oneclick.ui.screens.SettingsScreen
 import com.invoice.oneclick.ui.screens.TemplatePickerScreen
 import com.invoice.oneclick.util.InvoiceTemplates
+import com.invoice.oneclick.util.NotificationDeepLink
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
@@ -43,6 +46,8 @@ fun AppNavGraph(
     startDestination: String,
     showAddItemSheet: Boolean = false,
     onAddItemSheetDismiss: () -> Unit = {},
+    pendingDeepLink: NotificationDeepLink? = null,
+    onDeepLinkHandled: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -82,6 +87,9 @@ fun AppNavGraph(
                         )
                         businessProfileRepository.saveBusinessProfile(profile)
                     }
+                },
+                onSetupComplete = {
+                    // Runs after the notification permission dialog is answered (or straight away when no dialog is needed).
                     navController.navigate(NavRoutes.Invoices.route) {
                         popUpTo(NavRoutes.Onboarding.route) { inclusive = true }
                     }
@@ -328,5 +336,24 @@ fun AppNavGraph(
                 }
             )
         }
+    }
+
+    // Opens the screen a tapped notification points to. Kept here, after NavHost, so the graph is already set.
+    LaunchedEffect(pendingDeepLink) {
+        val link = pendingDeepLink ?: return@LaunchedEffect
+        // Wait until the start screen is on the back stack (cold start), then open the target on top of it.
+        val current = navController.currentBackStackEntryFlow.first().destination.route
+        if (current == NavRoutes.Onboarding.route) {
+            // Setup isn't finished yet, so there is nothing to open.
+            onDeepLinkHandled()
+            return@LaunchedEffect
+        }
+        val target = link.toRoute()
+        try {
+            navController.navigate(target) { launchSingleTop = true }
+        } catch (e: IllegalArgumentException) {
+            navController.navigate(NavRoutes.Notifications.route) { launchSingleTop = true }
+        }
+        onDeepLinkHandled()
     }
 }

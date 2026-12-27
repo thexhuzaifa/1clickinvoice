@@ -22,7 +22,7 @@
     <!-- Onboarding / Business Settings -->
     <string name="skip">Skip</string>
     <string name="add_your_logo">Add your logo</string>
-    <string name="logo_optional_hint">Optional - picked with the photo picker</string>
+    <string name="logo_optional_hint">Optional. It appears at the top of your invoices.</string>
     <string name="business_name">Business name *</string>
     <string name="business_name_hint">Your Business name</string>
     <string name="phone">Phone</string>
@@ -31,6 +31,22 @@
     <string name="default_tax_rate">Default tax %</string>
     <string name="get_started">Get started</string>
     <string name="can_change_later">You can change all of this later in Settings</string>
+    <string name="setup_step_label">QUICK SETUP</string>
+    <string name="setup_welcome_title">Welcome to 1Click Invoice</string>
+    <string name="setup_welcome_subtitle">These details appear on every invoice you create. It takes less than a minute.</string>
+    <string name="setup_offline_note">Your data stays on this device</string>
+    <string name="change_logo">Change logo</string>
+    <string name="business_logo">Business logo</string>
+    <string name="setup_section_business">BUSINESS DETAILS</string>
+    <string name="setup_section_invoice_defaults">INVOICE DEFAULTS</string>
+    <string name="business_name_required">Please enter your business name</string>
+
+    <!-- Notifications -->
+    <string name="notification_channel_reminders">Invoice reminders</string>
+    <string name="notification_channel_reminders_desc">Reminders for unpaid and overdue invoices</string>
+    <string name="notifications_off_title">Phone notifications are off</string>
+    <string name="notifications_off_body">Turn them on to get reminders for unpaid and overdue invoices.</string>
+    <string name="notifications_turn_on">Turn on</string>
 
     <!-- Status Badges -->
     <string name="status_overdue">OVERDUE</string>

@@ -1,9 +1,5 @@
 package com.invoice.oneclick.ui.navigation
 
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,9 +47,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import com.invoice.oneclick.R
 import com.invoice.oneclick.ui.theme.PillShape
 import com.invoice.oneclick.ui.theme.PrimaryRed
+import com.invoice.oneclick.util.NotificationDeepLink
 
 /**
- * Main App Scaffold with Crimson Red TopAppBar, working Notification bell icon with runtime permission handling, header pill action buttons, and zero bottom FABs.
+ * Main App Scaffold with Crimson Red TopAppBar, Notification bell icon (opens the reminders list), header pill action buttons, and zero bottom FABs.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,6 +58,8 @@ fun AppScaffold(
     navController: NavHostController,
     startDestination: String,
     widthSizeClass: WindowWidthSizeClass,
+    pendingDeepLink: NotificationDeepLink? = null,
+    onDeepLinkHandled: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -68,12 +67,6 @@ fun AppScaffold(
 
     val isTopLevelDestination = topLevelDestinations.any { it.route == currentRoute }
     var showAddItemSheet by remember { mutableStateOf(false) }
-
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { _ ->
-        navController.navigate(NavRoutes.Notifications.route)
-    }
 
     val screenTitle = when {
         currentRoute.startsWith("invoices") -> stringResource(R.string.title_invoices)
@@ -114,12 +107,10 @@ fun AppScaffold(
                 },
                 actions = {
                     if (currentRoute == NavRoutes.Invoices.route) {
+                        // The permission is asked once, right after business setup. The bell just opens the list;
+                        // that screen offers to turn notifications on if they are off.
                         IconButton(onClick = {
-                            if (Build.VERSION.SDK_INT >= 33) {
-                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                navController.navigate(NavRoutes.Notifications.route)
-                            }
+                            navController.navigate(NavRoutes.Notifications.route) { launchSingleTop = true }
                         }) {
                             Icon(
                                 imageVector = Icons.Default.Notifications,
@@ -243,6 +234,8 @@ fun AppScaffold(
                 startDestination = startDestination,
                 showAddItemSheet = showAddItemSheet,
                 onAddItemSheetDismiss = { showAddItemSheet = false },
+                pendingDeepLink = pendingDeepLink,
+                onDeepLinkHandled = onDeepLinkHandled,
                 modifier = Modifier.weight(1f)
             )
         }

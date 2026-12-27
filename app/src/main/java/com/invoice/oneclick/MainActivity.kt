@@ -1,5 +1,6 @@
 package com.invoice.oneclick
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -28,15 +29,24 @@ import com.invoice.oneclick.ui.navigation.NavRoutes
 import com.invoice.oneclick.ui.theme.OneClickInvoiceTheme
 import com.invoice.oneclick.ui.theme.PrimaryRed
 import com.invoice.oneclick.ui.theme.ScreenBackgroundLight
+import com.invoice.oneclick.util.NotificationDeepLink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
+
+    /** Screen a tapped notification asked for. Cleared once the app has navigated there. */
+    private val pendingDeepLink = mutableStateOf<NotificationDeepLink?>(null)
+
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Cold start from a notification. Skipped after rotation so the same link isn't opened twice.
+        if (savedInstanceState == null) {
+            pendingDeepLink.value = NotificationDeepLink.from(intent)
+        }
         setContent {
             val userPreferences = remember { UserPreferences(applicationContext) }
             val db = remember { AppDatabase.getDatabase(applicationContext) }
@@ -82,7 +92,9 @@ class MainActivity : ComponentActivity() {
                     AppScaffold(
                         navController = navController,
                         startDestination = start,
-                        widthSizeClass = windowSizeClass.widthSizeClass
+                        widthSizeClass = windowSizeClass.widthSizeClass,
+                        pendingDeepLink = pendingDeepLink.value,
+                        onDeepLinkHandled = { pendingDeepLink.value = null }
                     )
                 } else {
                     Box(
@@ -96,5 +108,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** App already open (foreground or in the background) and a notification is tapped. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        NotificationDeepLink.from(intent)?.let { pendingDeepLink.value = it }
     }
 }
