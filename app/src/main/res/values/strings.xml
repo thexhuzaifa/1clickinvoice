@@ -33,6 +33,8 @@
     <string name="can_change_later">You can change all of this later in Settings</string>
     <string name="setup_step_label">QUICK SETUP</string>
     <string name="setup_welcome_title">Welcome to 1Click Invoice</string>
+    <string name="setup_welcome_prefix">Welcome to</string>
+    <string name="setup_welcome_app_name">1Click Invoice</string>
     <string name="setup_welcome_subtitle">These details appear on every invoice you create. It takes less than a minute.</string>
     <string name="setup_offline_note">Your data stays on this device</string>
     <string name="change_logo">Change logo</string>

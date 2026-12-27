@@ -43,7 +43,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Percent
 import androidx.compose.material.icons.filled.Phone
@@ -78,7 +77,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -109,9 +107,6 @@ private val CurrencyOptions = listOf(
     "د.إ — AED (UAE Dirham)",
     "ر.س — SAR (Saudi Riyal)"
 )
-
-/** How far the form card rides up over the red header on phones. */
-private val CardOverlap = 56.dp
 
 /**
  * Screen 1 - Set up your business.
@@ -244,7 +239,6 @@ fun OnboardingScreen(
                 }
             }
         } else {
-            val heroMinHeight: Dp = if (maxHeight < 560.dp) 120.dp else 176.dp
             Column(modifier = Modifier.fillMaxSize()) {
                 Column(
                     modifier = Modifier
@@ -253,19 +247,19 @@ fun OnboardingScreen(
                         .verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    // Red header like the app's top bar; the form starts below it, as on the Invoices screen.
                     WelcomePanel(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = heroMinHeight)
                             .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
                             .background(heroBrush())
                             .statusBarsPadding()
-                            .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = CardOverlap + 20.dp),
+                            .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 28.dp),
                         centered = false
                     )
+                    Spacer(modifier = Modifier.height(16.dp))
                     form(
                         Modifier
-                            .overlapUp(CardOverlap)
                             .padding(horizontal = 16.dp)
                             .widthIn(max = 560.dp)
                             .fillMaxWidth()
@@ -275,18 +269,6 @@ fun OnboardingScreen(
                 bottomBar()
             }
         }
-    }
-}
-
-/**
- * Moves the content up by [amount] and takes that much less room, so it overlaps what is above it
- * without leaving an empty gap below (as Modifier.offset would).
- */
-private fun Modifier.overlapUp(amount: Dp): Modifier = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    val shift = amount.roundToPx().coerceAtMost(placeable.height)
-    layout(placeable.width, placeable.height - shift) {
-        placeable.place(0, -shift)
     }
 }
 
@@ -309,44 +291,24 @@ private fun WelcomePanel(modifier: Modifier, centered: Boolean) {
         horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
         verticalArrangement = if (centered) Arrangement.Center else Arrangement.Top
     ) {
+        // "Welcome to" bold on top, the app name lighter and larger below it.
         Text(
-            text = stringResource(R.string.setup_welcome_title),
+            text = stringResource(R.string.setup_welcome_prefix),
             color = Color.White,
             fontSize = 26.sp,
             lineHeight = 32.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.ExtraBold,
             textAlign = if (centered) TextAlign.Center else TextAlign.Start
         )
-        Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = stringResource(R.string.setup_welcome_subtitle),
-            color = Color.White.copy(alpha = 0.9f),
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
+            text = stringResource(R.string.setup_welcome_app_name),
+            color = Color.White.copy(alpha = 0.92f),
+            fontSize = 30.sp,
+            lineHeight = 36.sp,
+            fontWeight = FontWeight.Light,
+            letterSpacing = 0.5.sp,
             textAlign = if (centered) TextAlign.Center else TextAlign.Start
         )
-        Spacer(modifier = Modifier.height(if (centered) 24.dp else 12.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .clip(PillShape)
-                .background(Color.White.copy(alpha = 0.16f))
-                .padding(horizontal = 12.dp, vertical = 6.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Lock,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(14.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = stringResource(R.string.setup_offline_note),
-                color = Color.White,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium
-            )
-        }
     }
 }
 

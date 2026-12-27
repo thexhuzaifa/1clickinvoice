@@ -161,13 +161,6 @@ fun PrivacyPolicyScreen(modifier: Modifier = Modifier) {
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            Text(
-                text = PRIVACY_POLICY_URL,
-                fontSize = 12.sp,
-                color = Color.Gray,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
             Button(
                 onClick = { openInBrowser(context, PRIVACY_POLICY_URL) },
                 modifier = Modifier
