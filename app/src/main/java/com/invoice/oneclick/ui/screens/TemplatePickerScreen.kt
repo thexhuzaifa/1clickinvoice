@@ -1,5 +1,6 @@
 package com.invoice.oneclick.ui.screens
 
+import com.invoice.oneclick.R
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -167,10 +167,7 @@ fun TemplateGridCard(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    val context = LocalContext.current
-    val imageDrawableId = remember(template.id) {
-        context.resources.getIdentifier("template_${template.id}", "drawable", context.packageName)
-    }
+    val imageDrawableId = templatePreviewImage(template.id)
 
     Column(
         modifier = Modifier
@@ -346,4 +343,22 @@ fun TemplateMiniPreview(template: TemplateInfo) {
             }
         }
     }
+}
+
+/**
+ * Sample picture for each template. Referenced directly (not looked up by name) so the release
+ * build's resource shrinking keeps the pictures. Returns 0 when a template has no picture.
+ */
+fun templatePreviewImage(templateId: String): Int = when (templateId) {
+    "modern" -> R.drawable.template_modern
+    "classic" -> R.drawable.template_classic
+    "minimal" -> R.drawable.template_minimal
+    "executive", "navy" -> R.drawable.template_navy
+    "emerald" -> R.drawable.template_emerald
+    "sunset" -> R.drawable.template_sunset
+    "purple" -> R.drawable.template_purple
+    "slate" -> R.drawable.template_slate
+    "teal" -> R.drawable.template_teal
+    "charcoal" -> R.drawable.template_charcoal
+    else -> 0
 }
