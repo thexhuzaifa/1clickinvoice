@@ -28,4 +28,8 @@ interface ItemDao {
 
     @Delete
     suspend fun deleteItem(item: ItemEntity)
+
+    /** Currency change: multiply every item price by the exchange rate. */
+    @Query("UPDATE items SET defaultPrice = ROUND(defaultPrice * :rate, :decimals)")
+    suspend fun convertPrices(rate: Double, decimals: Int)
 }

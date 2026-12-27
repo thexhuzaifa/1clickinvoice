@@ -80,6 +80,7 @@ fun AppScaffold(
         currentRoute.startsWith("pdf_preview") -> stringResource(R.string.title_pdf_preview)
         currentRoute.startsWith("invoice_details") -> stringResource(R.string.title_invoice_details)
         currentRoute.startsWith("notifications") -> "Notifications"
+        currentRoute.startsWith("privacy_policy") -> "Privacy Policy"
         else -> stringResource(R.string.app_name)
     }
 

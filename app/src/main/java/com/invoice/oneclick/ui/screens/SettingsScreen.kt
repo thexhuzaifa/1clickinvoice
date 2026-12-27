@@ -1,5 +1,9 @@
 package com.invoice.oneclick.ui.screens
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -19,9 +23,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Note
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Money
+import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,10 +50,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.invoice.oneclick.BuildConfig
+import com.invoice.oneclick.R
 import com.invoice.oneclick.domain.model.BusinessProfile
+import com.invoice.oneclick.util.CurrencyConverter
 import com.invoice.oneclick.ui.theme.PillShape
 import com.invoice.oneclick.ui.theme.PrimaryRed
 import com.invoice.oneclick.ui.theme.ScreenBackgroundLight
@@ -60,9 +71,14 @@ import com.invoice.oneclick.ui.theme.ScreenBackgroundLight
 fun SettingsScreen(
     modifier: Modifier = Modifier,
     profile: BusinessProfile = BusinessProfile(),
-    onUpdateProfile: (BusinessProfile) -> Unit = {}
+    onUpdateProfile: (BusinessProfile) -> Unit = {},
+    onChangeCurrency: (newCurrency: String, rate: Double?) -> Unit = { _, _ -> },
+    onOpenPrivacyPolicy: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     var showEditProfileSheet by remember { mutableStateOf(false) }
+    // Set when a new currency is picked: the convert dialog then fetches the live rate.
+    var pendingCurrency by remember { mutableStateOf<String?>(null) }
 
     // Dialog edit states
     var activeDialog by remember { mutableStateOf<String?>(null) } // "CURRENCY", "DATE_FORMAT", "PREFIX", "NOTES"
@@ -200,6 +216,81 @@ fun SettingsScreen(
                 )
             }
         }
+
+        Text(
+            text = "Changing the currency converts your item prices and invoice amounts at the real exchange rate.",
+            color = Color.Gray,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp)
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // ABOUT Section
+        Text(
+            text = "ABOUT",
+            color = PrimaryRed,
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.sp,
+            modifier = Modifier.padding(start = 8.dp, bottom = 8.dp)
+        )
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Column {
+                SettingsRow(
+                    icon = Icons.Default.Apps,
+                    title = "More apps",
+                    value = "",
+                    onClick = { openMoreApps(context) }
+                )
+                SettingsRow(
+                    icon = Icons.Default.PrivacyTip,
+                    title = "Privacy policy",
+                    value = "",
+                    showDivider = false,
+                    onClick = onOpenPrivacyPolicy
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // App version, always last on the screen.
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = stringResource(R.string.app_name),
+                color = Color.Gray,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp
+            )
+            Text(
+                text = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                color = Color.Gray,
+                fontSize = 12.sp
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+    }
+
+    // Live exchange rate + confirm, shown after a new currency is picked.
+    pendingCurrency?.let { newCurrency ->
+        CurrencyConvertDialog(
+            fromCurrency = profile.currencyCode.ifEmpty { "$ — USD" },
+            toCurrency = newCurrency,
+            onConfirm = { rate ->
+                pendingCurrency = null
+                onChangeCurrency(newCurrency, rate)
+            },
+            onDismiss = { pendingCurrency = null }
+        )
     }
 
     // Profile Edit Sheet
@@ -238,6 +329,12 @@ fun SettingsScreen(
                         Column(
                             modifier = Modifier.verticalScroll(rememberScrollState())
                         ) {
+                            Text(
+                                text = "Changing the currency converts your item prices and invoice amounts at the real exchange rate.",
+                                color = Color.Gray,
+                                fontSize = 13.sp,
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            )
                             currencies.forEach { cur ->
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -261,7 +358,13 @@ fun SettingsScreen(
                         Button(
                             onClick = {
                                 activeDialog = null
-                                onUpdateProfile(profile.copy(currencyCode = selectedCurrency))
+                                val current = profile.currencyCode.ifEmpty { "$ — USD" }
+                                if (CurrencyConverter.extractCode(selectedCurrency) == CurrencyConverter.extractCode(current)) {
+                                    // Same currency, only the label may differ: nothing to convert.
+                                    onUpdateProfile(profile.copy(currencyCode = selectedCurrency))
+                                } else {
+                                    pendingCurrency = selectedCurrency
+                                }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = PrimaryRed),
                             shape = PillShape
@@ -463,6 +566,26 @@ fun SettingsRow(
                     .height(0.5.dp)
                     .background(Color(0xFFEEEEEE))
             )
+        }
+    }
+}
+
+private const val DEVELOPER_SEARCH = "pub:Ladd.Tech"
+
+/** Opens the developer's apps in the Play Store app, or in the browser if Play isn't installed. */
+private fun openMoreApps(context: Context) {
+    val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=$DEVELOPER_SEARCH&c=apps"))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        context.startActivity(market)
+    } catch (e: ActivityNotFoundException) {
+        val web = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse("https://play.google.com/store/search?q=$DEVELOPER_SEARCH&c=apps")
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            context.startActivity(web)
+        } catch (ignored: ActivityNotFoundException) {
         }
     }
 }

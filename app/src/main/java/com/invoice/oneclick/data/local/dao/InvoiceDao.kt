@@ -58,4 +58,12 @@ interface InvoiceDao {
         val itemsWithId = items.map { it.copy(invoiceId = invoice.id) }
         insertLineItems(itemsWithId)
     }
+
+    /** Currency change: multiply every invoice line price by the exchange rate. */
+    @Query("UPDATE invoice_line_items SET unitPrice = ROUND(unitPrice * :rate, :decimals)")
+    suspend fun convertLineItemPrices(rate: Double, decimals: Int)
+
+    /** Currency change: multiply every saved invoice total by the exchange rate. */
+    @Query("UPDATE invoices SET grandTotal = ROUND(grandTotal * :rate, :decimals)")
+    suspend fun convertInvoiceTotals(rate: Double, decimals: Int)
 }

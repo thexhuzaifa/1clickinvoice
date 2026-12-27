@@ -31,6 +31,7 @@ sealed class NavRoutes(val route: String) {
         fun createRoute(invoiceId: String) = "invoice_details/$invoiceId"
     }
     object Notifications : NavRoutes("notifications")
+    object PrivacyPolicy : NavRoutes("privacy_policy")
 }
 
 /**

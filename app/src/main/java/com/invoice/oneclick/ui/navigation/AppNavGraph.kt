@@ -33,8 +33,11 @@ import com.invoice.oneclick.ui.screens.NewInvoiceScreen
 import com.invoice.oneclick.ui.screens.NotificationsScreen
 import com.invoice.oneclick.ui.screens.OnboardingScreen
 import com.invoice.oneclick.ui.screens.PdfPreviewScreen
+import com.invoice.oneclick.ui.screens.PrivacyPolicyScreen
 import com.invoice.oneclick.ui.screens.SettingsScreen
 import com.invoice.oneclick.ui.screens.TemplatePickerScreen
+import com.invoice.oneclick.util.CurrencyConverter
+import com.invoice.oneclick.util.CurrencyFormatter
 import com.invoice.oneclick.util.InvoiceTemplates
 import com.invoice.oneclick.util.NotificationDeepLink
 import kotlinx.coroutines.flow.first
@@ -99,7 +102,7 @@ fun AppNavGraph(
 
         // Screen 2 - Invoices (tab)
         composable(NavRoutes.Invoices.route) {
-            val currencySymbol = businessProfile?.currencyCode?.take(1)?.ifEmpty { "$" } ?: "$"
+            val currencySymbol = CurrencyFormatter.extractSymbol(businessProfile?.currencyCode ?: "$ — USD")
             InvoicesScreen(
                 currencySymbol = currencySymbol,
                 invoices = invoicesList,
@@ -178,6 +181,19 @@ fun AppNavGraph(
                     scope.launch {
                         businessProfileRepository.saveBusinessProfile(updated)
                     }
+                },
+                onChangeCurrency = { newCurrency, rate ->
+                    scope.launch {
+                        // Read the saved profile again so the conversion uses what's really stored.
+                        val saved = businessProfileRepository.getBusinessProfileDirect() ?: businessProfile ?: BusinessProfile()
+                        if (rate != null) {
+                            CurrencyConverter.convertAllAmounts(db, rate, CurrencyConverter.extractCode(newCurrency))
+                        }
+                        businessProfileRepository.saveBusinessProfile(saved.copy(currencyCode = newCurrency))
+                    }
+                },
+                onOpenPrivacyPolicy = {
+                    navController.navigate(NavRoutes.PrivacyPolicy.route) { launchSingleTop = true }
                 }
             )
         }
@@ -326,6 +342,11 @@ fun AppNavGraph(
                 onChooseTemplate = { id -> navController.navigate(NavRoutes.TemplatePicker.createRoute(id)) },
                 onBack = { navController.popBackStack() }
             )
+        }
+
+        // Settings > Privacy policy
+        composable(NavRoutes.PrivacyPolicy.route) {
+            PrivacyPolicyScreen()
         }
 
         // Screen 12 - Notifications

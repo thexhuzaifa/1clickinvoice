@@ -62,6 +62,7 @@ import com.invoice.oneclick.data.local.AppDatabase
 import com.invoice.oneclick.domain.model.Invoice
 import com.invoice.oneclick.ui.theme.PrimaryRed
 import com.invoice.oneclick.ui.theme.ScreenBackgroundLight
+import com.invoice.oneclick.util.CurrencyFormatter
 import com.invoice.oneclick.util.InvoiceStatus
 
 /**
@@ -108,7 +109,10 @@ fun NotificationsScreen(
         }
     }
 
+    var currencyRaw by remember { mutableStateOf("$ — USD") }
+
     LaunchedEffect(Unit) {
+        db.businessProfileDao().getBusinessProfileDirect()?.currencyCode?.let { currencyRaw = it }
         val list = db.invoiceDao().getAllInvoicesDirect()
         invoices = list.map { it.toDomain() }.filter {
             it.getComputedStatus() == InvoiceStatus.UNPAID || it.getComputedStatus() == InvoiceStatus.OVERDUE
@@ -199,7 +203,7 @@ fun NotificationsScreen(
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = if (isOverdue) "Payment is overdue!" else "Invoice is unpaid ($ ${invoice.grandTotal.toLong()})",
+                                        text = if (isOverdue) "Payment is overdue!" else "Invoice is unpaid (${CurrencyFormatter.format(invoice.grandTotal, currencyRaw)})",
                                         fontSize = 13.sp,
                                         color = if (isOverdue) PrimaryRed else Color.Gray
                                     )
